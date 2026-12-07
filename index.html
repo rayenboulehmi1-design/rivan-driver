@@ -78,6 +78,7 @@ input:focus,.btn:focus-visible{outline:2px solid color-mix(in srgb,var(--plum) 5
 .empty{text-align:center;padding:28px 12px;border:1px dashed var(--line);border-radius:18px;background:#fff}
 .install{background:var(--goldsoft);border:1px solid #ecdcb4;border-radius:14px;padding:12px;font-size:14px;margin-bottom:12px}
 details summary{cursor:pointer;color:var(--mute);font-weight:600;padding:6px 0}
+.ph{direction:ltr;unicode-bidi:isolate;display:inline-block}.amt{direction:ltr;unicode-bidi:isolate}
 </style>
 </head>
 <body>
@@ -169,8 +170,8 @@ function card(o){
   const isOpen=open===o.id, mode=isOpen?form.mode:null, loc=o.location||"";
   const locLink=/^https?:\/\//.test(loc)?loc:(loc?"https://maps.google.com/?q="+encodeURIComponent(loc):"");
   return `<div class="card ${o._new?"new":""}" id="o${o.id}">
-  <div class="hd"><div class="grow"><b>${esc(t("order"))} #${o.id}</b> <span class="pill ${o.taken?"p":""}">${esc(o.taken?t("onway"):t("confirmed"))}</span>
-    <div class="sub">${esc(phoneFmt(o.phone))}${o.area?" · "+esc(o.area):""}</div></div>
+  <div class="hd"><div class="grow"><b>${esc(t("order"))} <bdi dir="ltr">#${o.id}</bdi></b> <span class="pill ${o.taken?"p":""}">${esc(o.taken?t("onway"):t("confirmed"))}</span>
+    <div class="sub"><bdi class="ph" dir="ltr">${esc(phoneFmt(o.phone))}</bdi>${o.area?" · "+esc(o.area):""}</div></div>
     <div style="text-align:end"><div class="sub">${esc(t("collect"))}</div><div class="amt">${esc(qar(mode==="partial"?partTotal(o):o.total))}</div></div></div>
   ${itemsHtml(o,mode==="partial")}
   ${locLink?`<div><a class="loc" href="${esc(locLink)}" target="_blank" rel="noopener">📍 ${esc(t("location"))}</a></div>`:""}
@@ -198,8 +199,8 @@ function payPanel(o){
 }
 function doneCard(o){
   const lab={delivered:t("delivered"),partial:t("partial"),no_show:t("noshow"),tomorrow:t("tomorrow")}[o.driver_result]||o.status;
-  return `<div class="card"><div class="hd"><div class="grow"><b>#${o.id}</b> <span class="pill ${o.driver_result==="no_show"?"r":"g"}">${esc(lab)}</span>
-  <div class="sub">${esc(phoneFmt(o.phone))}${o.driver_area?" · "+esc(o.driver_area):""}${o.pay_method?" · "+esc(o.pay_method==="cash"?t("cashB"):t("transfer")):""}</div></div><div class="amt" style="font-size:18px">${esc(qar(o.total))}</div></div></div>`;
+  return `<div class="card"><div class="hd"><div class="grow"><b><bdi dir="ltr">#${o.id}</bdi></b> <span class="pill ${o.driver_result==="no_show"?"r":"g"}">${esc(lab)}</span>
+  <div class="sub"><bdi class="ph" dir="ltr">${esc(phoneFmt(o.phone))}</bdi>${o.driver_area?" · "+esc(o.driver_area):""}${o.pay_method?" · "+esc(o.pay_method==="cash"?t("cashB"):t("transfer")):""}</div></div><div class="amt" style="font-size:18px">${esc(qar(o.total))}</div></div></div>`;
 }
 
 async function load(quiet){
