@@ -102,7 +102,7 @@ const T = {
     doneList:"Finished today",newOrder:"New order",location:"Location",note:"Note",logout:"Log out",updated:"Updated",install:"Add this app to your home screen: on iPhone tap Share then 'Add to Home Screen'; on Android tap the menu then 'Install app'.",
     needPay:"Choose cash or transfer",needProof:"Upload the transfer picture first",order:"Order",items:"bottles",
     heading:"▶ Heading here",headingNow:"Heading here since",pickFirst:"Choose which order you are going to first",answered:"✓ Answered",noAnswer:"✗ No answer",didAnswer:"Did the customer answer?",
-    arrived:"📍 I arrived",ev_call:"Called",ev_whatsapp:"WhatsApp",ev_answered:"Answered",ev_no_answer:"No answer",ev_arrived:"Arrived",ev_heading:"Heading",next:"Next"},
+    arrived:"📍 I arrived",ev_call:"Called",ev_whatsapp:"WhatsApp",ev_answered:"Answered",ev_no_answer:"No answer",ev_arrived:"Arrived",ev_heading:"Heading",next:"Next",accept:"✅ Order accepted",accepted:"✅ Accepted at",handed:"Handed to you at",ev_accepted:"Accepted",ev_handed:"Handed over"},
   ar:{title:"المندوب",pin:"أدخل الرقم السري (4 أرقام)",open:"دخول",wrong:"الرقم السري غير صحيح",today:"توصيلات اليوم",todo:"للتوصيل",done:"تم اليوم",cash:"ر.ق المحصّلة",
     noOrders:"لا توجد طلبات للتوصيل الآن. الطلبات الجديدة تظهر هنا تلقائياً.",taken:"استلمت الطلب",onway:"في الطريق",confirmed:"بانتظار الاستلام",
     delivered:"تم التوصيل",partial:"اشترى جزء",noshow:"لم يستلم",tomorrow:"بكرة",call:"اتصال",wa:"واتساب",collect:"المبلغ",area:"منطقة التوصيل",
@@ -111,7 +111,7 @@ const T = {
     doneList:"المنتهية اليوم",newOrder:"طلب جديد",location:"الموقع",note:"ملاحظة",logout:"خروج",updated:"آخر تحديث",install:"أضف التطبيق للشاشة الرئيسية: في الآيفون اضغط مشاركة ثم 'إضافة إلى الشاشة الرئيسية'، وفي الأندرويد من القائمة اختر 'تثبيت التطبيق'.",
     needPay:"اختر كاش أو تحويل",needProof:"ارفع صورة التحويل أولاً",order:"طلب",items:"عبوات",
     heading:"▶ متجه لهذا الطلب",headingNow:"متجه لهذا الطلب منذ",pickFirst:"اختر الطلب الذي ستذهب إليه أولاً",answered:"✓ رد",noAnswer:"✗ لم يرد",didAnswer:"هل رد العميل؟",
-    arrived:"📍 وصلت",ev_call:"اتصال",ev_whatsapp:"واتساب",ev_answered:"رد",ev_no_answer:"لم يرد",ev_arrived:"وصل",ev_heading:"متجه",next:"التالي"}
+    arrived:"📍 وصلت",ev_call:"اتصال",ev_whatsapp:"واتساب",ev_answered:"رد",ev_no_answer:"لم يرد",ev_arrived:"وصل",ev_heading:"متجه",next:"التالي",accept:"✅ تم قبول الطلب",accepted:"✅ تم القبول الساعة",handed:"تم تسليمه لك الساعة",ev_accepted:"تم القبول",ev_handed:"تم التسليم"}
 };
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 let activeId=null,ask=null;
@@ -175,6 +175,8 @@ function card(o){
   ${itemsHtml(o,mode==="partial")}
   ${locLink?`<div><a class="loc" href="${esc(locLink)}" target="_blank" rel="noopener">📍 ${esc(t("location"))}</a></div>`:""}
   ${o.note?`<div class="sub">${esc(t("note"))}: ${esc(o.note)}</div>`:""}
+  ${o.handed_at?`<div class="sub">📦 ${esc(t("handed"))} ${esc(tm(o.handed_at))}</div>`:""}
+  ${o.accepted_at?`<button class="btn big" type="button" disabled style="margin-top:8px;opacity:.75;width:100%">${esc(t("accepted"))} ${esc(tm(o.accepted_at))} 🔒</button>`:`<button class="btn pri big" type="button" data-a="accept" data-id="${o.id}" style="margin-top:8px;width:100%">${esc(t("accept"))}</button>`}
   ${evLine(o)}
   ${o.id===activeId?`<div class="pill p" style="margin-top:8px">🚗 ${esc(t("headingNow"))} ${esc(tm(o.heading_at))} · ${mins(o.heading_at)} min</div>`:""}
   <div class="row" style="margin-top:10px"><a class="btn call" data-ev="call" data-id="${o.id}" href="tel:+${esc(o.phone)}">${esc(t("call"))}</a><a class="btn wa" data-ev="whatsapp" data-id="${o.id}" href="https://wa.me/${esc(o.phone)}" target="_blank" rel="noopener">${esc(t("wa"))}</a>
@@ -257,6 +259,7 @@ document.addEventListener("click",async e=>{
   if(a==="mode"){open=id;form={mode:b.dataset.m};render();document.getElementById("o"+id)?.scrollIntoView({block:"start",behavior:"smooth"});return}
   if(a==="heading"){try{b.disabled=true;await api({do:"heading",order_id:id});open=null;form={};toast(t("saved"));await load();document.getElementById("o"+id)?.scrollIntoView({block:"start",behavior:"smooth"})}catch(err){toast(err.message);b.disabled=false}return}
   if(b.dataset.e){const k=b.dataset.e,oid=Number(b.dataset.id);b.disabled=true;await logEv(oid,k);if(k!=="arrived")ask=null;toast(t("saved"));load();return}
+  if(a==="accept"){const o=orders.find(x=>x.id===id);if(o&&o.accepted_at)return;try{b.disabled=true;await api({do:"accept",order_id:id});if(o)o.accepted_at=new Date().toISOString();toast(t("saved"));render();load()}catch(err){toast(err.message);b.disabled=false}return}
   if(a==="taken"){try{b.disabled=true;await api({do:"taken",order_id:id});toast(t("saved"));load()}catch(err){toast(err.message);b.disabled=false}return}
   if(a==="save"){
     const o=orders.find(x=>x.id===id);const m=form.mode;
