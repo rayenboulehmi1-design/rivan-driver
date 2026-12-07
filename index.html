@@ -207,7 +207,7 @@ async function load(quiet){
     const fresh=seen?j.orders.filter(o=>!o.done&&!seen.has(o.id)):[];
     seen=new Set([...(seen||[]),...ids]);
     j.orders.forEach(o=>{if(fresh.some(f=>f.id===o.id))o._new=true});
-    orders=j.orders;
+    orders=j.orders;if(j.driver){const h=document.querySelector("#top h1");if(h)h.textContent="Rivan Scents · "+j.driver}
     if(open&&!orders.some(o=>o.id===open&&!o.done)){open=null;form={}}
     if(document.activeElement&&document.activeElement.id==="area"&&open)return; // don't wipe what he is typing
     render();
