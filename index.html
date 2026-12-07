@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rivan Driver</title>
+<meta name="theme-color" content="#5b2a6e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rivan Driver">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=Noto+Kufi+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#faf7f1;--card:#fff;--ink:#22192b;--mute:#7a6f7f;--line:#ece4d6;--gold:#b8912f;--goldsoft:#f6eedb;--plum:#5b2a6e;--plumsoft:#f1e9f4;--green:#1a8f49;--rouge:#b3243d;--sh:0 1px 2px rgba(60,40,20,.05),0 6px 18px rgba(60,40,20,.07)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,"Noto Kufi Arabic",system-ui,sans-serif}
+[dir=rtl] body,[dir=rtl] button,[dir=rtl] input{font-family:"Noto Kufi Arabic",Inter,system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px}
+.top img{width:40px;height:40px}
+.top h1{margin:0;font:700 21px "Cormorant Garamond",Georgia,serif;letter-spacing:.05em;text-transform:uppercase;line-height:1}
+.top .sub{font-size:12px}
+.grow{flex:1}
+.ib{border:1px solid var(--line);background:var(--goldsoft);border-radius:99px;min-height:40px;padding:6px 12px;font-weight:600;font-size:14px}
+main{padding:16px max(16px,env(safe-area-inset-left)) calc(40px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+.sub{color:var(--mute);font-size:14px}
+h2{font:600 21px Outfit,"Noto Kufi Arabic",sans-serif;margin:20px 0 10px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--sh)}
+.stats div:first-child{background:linear-gradient(140deg,var(--plum),#7a3d8f);color:#fff;border-color:transparent}
+.stats div:first-child span{color:rgba(255,255,255,.85)}
+.stats b{display:block;font:700 26px/1.1 Outfit,sans-serif;white-space:nowrap}
+.stats span{font-size:13px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);padding:14px;margin-bottom:12px}
+.card.new{animation:flash 1.6s ease 2;border-color:var(--gold)}
+@keyframes flash{50%{box-shadow:0 0 0 4px var(--goldsoft)}}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hd{display:flex;gap:10px;align-items:flex-start}
+.amt{font:700 22px Outfit,sans-serif;white-space:nowrap;color:var(--plum)}
+.pill{display:inline-block;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:600;background:var(--goldsoft);color:#7d6020}
+.pill.g{background:#e6f5ec;color:#167a40}.pill.r{background:#fbe8eb;color:var(--rouge)}.pill.p{background:var(--plumsoft);color:var(--plum)}
+.items{margin:8px 0;padding:0;list-style:none}
+.items li{display:flex;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.items li:last-child{border-bottom:0}
+.items b{min-width:2.2em}
+.btn{border:1px solid var(--line);background:#fff;border-radius:12px;min-height:46px;padding:10px 16px;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--plum);border-color:var(--plum);color:#fff}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#fff}
+.btn.wa{background:#1a9d4f;border-color:#1a9d4f;color:#fff;text-decoration:none;display:inline-flex;align-items:center}
+.btn.call{color:var(--ink);text-decoration:none;display:inline-flex;align-items:center}
+.btn.danger{color:var(--rouge)}
+.btn:disabled{opacity:.5}
+.btn.big{flex:1 1 140px}
+a.loc{color:var(--plum);font-weight:600}
+.panel{margin-top:10px;padding:12px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+input[type=text],input[type=password],input[type=tel]{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;background:#fff}
+input:focus,.btn:focus-visible{outline:2px solid color-mix(in srgb,var(--plum) 50%,transparent);outline-offset:1px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{min-height:46px;border-radius:12px;border:1px solid var(--line);background:#fff;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--plum);border-color:var(--plum);color:#fff}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:40px;height:40px;border-radius:10px;border:1px solid #ecdcb4;background:var(--goldsoft);font-size:20px;font-weight:700}
+.step span{min-width:1.5em;text-align:center;font-weight:700}
+.proof{max-width:120px;border-radius:10px;border:1px solid var(--line);margin-top:8px;display:block}
+.banner{position:fixed;left:12px;right:12px;top:calc(70px + env(safe-area-inset-top));z-index:9;background:var(--plum);color:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);display:none;font-weight:600}
+.banner.on{display:block}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:10px 16px;font-size:14px;display:none;z-index:9;max-width:90vw}
+.toast.on{display:block}
+.err{color:var(--rouge);font-weight:600;font-size:14px;margin-top:8px}
+.login{max-width:360px;margin:12vh auto 0;text-align:center}
+.login img{width:96px}
+.empty{text-align:center;padding:28px 12px;border:1px dashed var(--line);border-radius:18px;background:#fff}
+.install{background:var(--goldsoft);border:1px solid #ecdcb4;border-radius:14px;padding:12px;font-size:14px;margin-bottom:12px}
+details summary{cursor:pointer;color:var(--mute);font-weight:600;padding:6px 0}
+</style>
+</head>
+<body>
+<header class="top" id="top" hidden>
+  <img src="icon-192.png" alt="">
+  <div class="grow"><h1>Rivan Scents</h1><div class="sub" id="st"></div></div>
+  <button class="ib" id="lang" type="button">عربي</button>
+  <button class="ib" id="rf" type="button" aria-label="Refresh">↻</button>
+</header>
+<div class="banner" id="banner" role="status"></div>
+<main id="app"></main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const API = "https://odikbdiciiivncabqyeo.supabase.co/functions/v1/driver-api";
+const T = {
+  en:{title:"Driver",pin:"Enter your 4-digit PIN",open:"Open",wrong:"Wrong PIN",today:"Today's deliveries",todo:"to deliver",done:"done today",cash:"QAR collected",
+    noOrders:"No orders to deliver right now. New ones appear here by themselves.",taken:"I took it",onway:"On the way",confirmed:"Waiting for pickup",
+    delivered:"Delivered",partial:"Part bought",noshow:"Didn't pick up",tomorrow:"Tomorrow",call:"Call",wa:"WhatsApp",collect:"Collect",area:"Area of delivery",
+    areaPh:"e.g. Al Wakra, Street 210",pay:"Payment",cashB:"Cash",transfer:"Transfer",upload:"Upload transfer picture",uploaded:"Picture uploaded",confirm:"Confirm",cancel:"Back",
+    kept:"Kept by customer",backDriver:"stays with you",sureNo:"Customer didn't take the order?",sureTom:"Move this order to tomorrow?",saved:"Saved",
+    doneList:"Finished today",newOrder:"New order",location:"Location",note:"Note",logout:"Log out",updated:"Updated",install:"Add this app to your home screen: on iPhone tap Share then 'Add to Home Screen'; on Android tap the menu then 'Install app'.",
+    needPay:"Choose cash or transfer",needProof:"Upload the transfer picture first",order:"Order",items:"bottles"},
+  ar:{title:"المندوب",pin:"أدخل الرقم السري (4 أرقام)",open:"دخول",wrong:"الرقم السري غير صحيح",today:"توصيلات اليوم",todo:"للتوصيل",done:"تم اليوم",cash:"ر.ق المحصّلة",
+    noOrders:"لا توجد طلبات للتوصيل الآن. الطلبات الجديدة تظهر هنا تلقائياً.",taken:"استلمت الطلب",onway:"في الطريق",confirmed:"بانتظار الاستلام",
+    delivered:"تم التوصيل",partial:"اشترى جزء",noshow:"لم يستلم",tomorrow:"بكرة",call:"اتصال",wa:"واتساب",collect:"المبلغ",area:"منطقة التوصيل",
+    areaPh:"مثال: الوكرة، شارع 210",pay:"الدفع",cashB:"كاش",transfer:"تحويل",upload:"ارفع صورة التحويل",uploaded:"تم رفع الصورة",confirm:"تأكيد",cancel:"رجوع",
+    kept:"المبلغ بعد التعديل",backDriver:"تبقى معك",sureNo:"العميل لم يستلم الطلب؟",sureTom:"نقل الطلب إلى بكرة؟",saved:"تم الحفظ",
+    doneList:"المنتهية اليوم",newOrder:"طلب جديد",location:"الموقع",note:"ملاحظة",logout:"خروج",updated:"آخر تحديث",install:"أضف التطبيق للشاشة الرئيسية: في الآيفون اضغط مشاركة ثم 'إضافة إلى الشاشة الرئيسية'، وفي الأندرويد من القائمة اختر 'تثبيت التطبيق'.",
+    needPay:"اختر كاش أو تحويل",needProof:"ارفع صورة التحويل أولاً",order:"طلب",items:"عبوات"}
+};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let lang=store.get("rd_lang")||"en", pin=store.get("rd_pin")||"", orders=[], seen=null, open=null, form={}, busy=false, timer=null;
+const t=k=>T[lang][k]||k;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>n==null?"—":String(n).padStart(2,"0");
+const qar=n=>(Math.round((Number(n)||0)*100)/100).toLocaleString("en")+" QAR";
+const phoneFmt=p=>{p=String(p||"");return p.startsWith("974")?"+974 "+p.slice(3,7)+" "+p.slice(7):"+"+p};
+function toast(m){const e=$("#toast");e.textContent=m;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2600)}
+async function api(body){
+  const r=await fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...body,pin})});
+  const j=await r.json().catch(()=>({error:"Network error"}));
+  if(!r.ok||j.error)throw new Error(j.error||"Error");
+  return j;
+}
+function applyLang(){document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";$("#lang").textContent=lang==="ar"?"EN":"عربي"}
+
+function loginView(msg){
+  $("#top").hidden=true;
+  $("#app").innerHTML=`<div class="login"><img src="icon-512.png" alt=""><h2>${esc(t("pin"))}</h2>
+  <form id="lf"><input type="password" id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" style="text-align:center;font-size:24px;letter-spacing:.5em" aria-label="PIN">
+  <button class="btn pri" style="width:100%;margin-top:12px">${esc(t("open"))}</button></form>${msg?`<p class="err">${esc(msg)}</p>`:""}
+  <p class="sub" style="margin-top:20px"><button type="button" class="ib" id="lang2">${lang==="ar"?"English":"عربي"}</button></p></div>`;
+  $("#pin").focus();
+}
+function standalone(){return matchMedia("(display-mode: standalone)").matches||navigator.standalone}
+
+function render(){
+  $("#top").hidden=false;
+  const todo=orders.filter(o=>!o.done),done=orders.filter(o=>o.done);
+  const cash=done.filter(o=>o.driver_result==="delivered"||o.driver_result==="partial").reduce((a,o)=>a+Number(o.total),0);
+  $("#st").textContent=t("updated")+" "+new Date().toLocaleTimeString(lang==="ar"?"ar":"en-GB",{hour:"2-digit",minute:"2-digit"});
+  $("#app").innerHTML=`${standalone()?"":`<div class="install">${esc(t("install"))}</div>`}
+  <div class="stats"><div><b>${todo.length}</b><span>${esc(t("todo"))}</span></div><div><b>${done.length}</b><span>${esc(t("done"))}</span></div><div><b>${Math.round(cash)}</b><span>${esc(t("cash"))}</span></div></div>
+  <h2>${esc(t("today"))}</h2>
+  ${todo.length?todo.map(card).join(""):`<div class="empty sub">${esc(t("noOrders"))}</div>`}
+  ${done.length?`<details><summary>${esc(t("doneList"))} (${done.length})</summary>${done.map(doneCard).join("")}</details>`:""}
+  <p class="sub" style="text-align:center;margin-top:24px"><button class="ib" type="button" data-a="logout">${esc(t("logout"))}</button></p>`;
+}
+function itemsHtml(o,edit){
+  return `<ul class="items">${(o.items||[]).map(i=>{const b=form.lines?.[i.id]??i.qty;return `<li><b>${pad(i.code)}</b><span class="grow">${esc(i.name)}${Number(i.price)===0?' <span class="pill g">free</span>':""}</span>${edit?`<span class="step"><button type="button" data-q="${i.id}|-1" aria-label="−">−</button><span>${b}</span><button type="button" data-q="${i.id}|1" aria-label="+">+</button></span>`:`<span>×${i.qty}</span>`}</li>${edit&&b<i.qty?`<li class="sub">${i.qty-b} ${esc(t("backDriver"))}</li>`:""}`}).join("")}</ul>`;
+}
+function partTotal(o){return Math.max((o.items||[]).reduce((a,i)=>a+(form.lines?.[i.id]??i.qty)*Number(i.price),0)-Number(o.discount||0),0)}
+function card(o){
+  const isOpen=open===o.id, mode=isOpen?form.mode:null, loc=o.location||"";
+  const locLink=/^https?:\/\//.test(loc)?loc:(loc?"https://maps.google.com/?q="+encodeURIComponent(loc):"");
+  return `<div class="card ${o._new?"new":""}" id="o${o.id}">
+  <div class="hd"><div class="grow"><b>${esc(t("order"))} #${o.id}</b> <span class="pill ${o.taken?"p":""}">${esc(o.taken?t("onway"):t("confirmed"))}</span>
+    <div class="sub">${esc(phoneFmt(o.phone))}${o.area?" · "+esc(o.area):""}</div></div>
+    <div style="text-align:end"><div class="sub">${esc(t("collect"))}</div><div class="amt">${esc(qar(mode==="partial"?partTotal(o):o.total))}</div></div></div>
+  ${itemsHtml(o,mode==="partial")}
+  ${locLink?`<div><a class="loc" href="${esc(locLink)}" target="_blank" rel="noopener">📍 ${esc(t("location"))}</a></div>`:""}
+  ${o.note?`<div class="sub">${esc(t("note"))}: ${esc(o.note)}</div>`:""}
+  <div class="row" style="margin-top:10px"><a class="btn call" href="tel:+${esc(o.phone)}">${esc(t("call"))}</a><a class="btn wa" href="https://wa.me/${esc(o.phone)}" target="_blank" rel="noopener">${esc(t("wa"))}</a>
+  ${o.taken?"":`<button class="btn gold big" type="button" data-a="taken" data-id="${o.id}">${esc(t("taken"))}</button>`}</div>
+  ${isOpen&&(mode==="delivered"||mode==="partial")?payPanel(o):isOpen&&(mode==="no_show"||mode==="tomorrow")?`<div class="panel"><b>${esc(mode==="no_show"?t("sureNo"):t("sureTom"))}</b><div class="row" style="margin-top:10px"><button class="btn pri big" type="button" data-a="save" data-id="${o.id}">${esc(t("confirm"))}</button><button class="btn" type="button" data-a="close">${esc(t("cancel"))}</button></div></div>`:
+  `<div class="row" style="margin-top:10px"><button class="btn pri big" type="button" data-a="mode" data-m="delivered" data-id="${o.id}">${esc(t("delivered"))}</button><button class="btn big" type="button" data-a="mode" data-m="partial" data-id="${o.id}">${esc(t("partial"))}</button></div>
+  <div class="row" style="margin-top:8px"><button class="btn danger big" type="button" data-a="mode" data-m="no_show" data-id="${o.id}">${esc(t("noshow"))}</button><button class="btn big" type="button" data-a="mode" data-m="tomorrow" data-id="${o.id}">${esc(t("tomorrow"))}</button></div>`}
+  </div>`;
+}
+function payPanel(o){
+  return `<div class="panel">
+  ${form.mode==="partial"?`<div class="sub">${esc(t("kept"))}: <b>${esc(qar(partTotal(o)))}</b></div>`:""}
+  <label for="area">${esc(t("area"))}</label><input type="text" id="area" value="${esc(form.area??o.area??"")}" placeholder="${esc(t("areaPh"))}">
+  <label>${esc(t("pay"))}</label><div class="seg"><button type="button" data-pay="cash" aria-pressed="${form.pay==="cash"}">${esc(t("cashB"))}</button><button type="button" data-pay="transfer" aria-pressed="${form.pay==="transfer"}">${esc(t("transfer"))}</button></div>
+  ${form.pay==="transfer"?`<label for="file">${esc(t("upload"))}</label><input type="file" id="file" accept="image/*">${form.proof?`<img class="proof" src="${form.proof}" alt=""><div class="sub">✓ ${esc(t("uploaded"))}</div>`:o.proofs?`<div class="sub">✓ ${esc(t("uploaded"))}</div>`:""}`:""}
+  <div class="err" id="perr"></div>
+  <div class="row" style="margin-top:12px"><button class="btn pri big" type="button" data-a="save" data-id="${o.id}" ${busy?"disabled":""}>${esc(t("confirm"))}</button><button class="btn" type="button" data-a="close">${esc(t("cancel"))}</button></div></div>`;
+}
+function doneCard(o){
+  const lab={delivered:t("delivered"),partial:t("partial"),no_show:t("noshow"),tomorrow:t("tomorrow")}[o.driver_result]||o.status;
+  return `<div class="card"><div class="hd"><div class="grow"><b>#${o.id}</b> <span class="pill ${o.driver_result==="no_show"?"r":"g"}">${esc(lab)}</span>
+  <div class="sub">${esc(phoneFmt(o.phone))}${o.driver_area?" · "+esc(o.driver_area):""}${o.pay_method?" · "+esc(o.pay_method==="cash"?t("cashB"):t("transfer")):""}</div></div><div class="amt" style="font-size:18px">${esc(qar(o.total))}</div></div></div>`;
+}
+
+async function load(quiet){
+  try{
+    const j=await api({do:"list"});
+    const ids=new Set(j.orders.map(o=>o.id));
+    const fresh=seen?j.orders.filter(o=>!o.done&&!seen.has(o.id)):[];
+    seen=new Set([...(seen||[]),...ids]);
+    j.orders.forEach(o=>{if(fresh.some(f=>f.id===o.id))o._new=true});
+    orders=j.orders;
+    if(open&&!orders.some(o=>o.id===open&&!o.done)){open=null;form={}}
+    if(document.activeElement&&document.activeElement.id==="area"&&open)return; // don't wipe what he is typing
+    render();
+    if(fresh.length)alertNew(fresh);
+  }catch(e){
+    if(/PIN/.test(e.message)){pin="";store.del("rd_pin");clearInterval(timer);loginView(e.message.includes("Too many")?e.message:t("wrong"));}
+    else if(!quiet)toast(e.message);
+  }
+}
+function alertNew(list){
+  const b=$("#banner");b.textContent="🔔 "+t("newOrder")+": "+list.map(o=>"#"+o.id+(o.area?" ("+o.area+")":"")).join(", ");
+  b.classList.add("on");setTimeout(()=>b.classList.remove("on"),6000);
+  try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+  try{const c=new (window.AudioContext||window.webkitAudioContext)();const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.15;o.start();o.stop(c.currentTime+.35)}catch(e){}
+  try{if("Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification("Rivan Scents",{body:b.textContent,icon:"icon-192.png",tag:"neworder"}))}catch(e){}
+}
+function start(){applyLang();render();load();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)load(true)},20000);
+  try{if("Notification" in window&&Notification.permission==="default")document.addEventListener("click",()=>Notification.requestPermission().catch(()=>{}),{once:true})}catch(e){}}
+
+async function shrink(file){
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)});
+  const s=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement("canvas");
+  c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  return c.toDataURL("image/jpeg",.72);
+}
+
+document.addEventListener("submit",async e=>{
+  if(e.target.id!=="lf")return;e.preventDefault();
+  const v=$("#pin").value.trim();if(!/^\d{4}$/.test(v))return loginView(t("wrong"));
+  pin=v;try{await api({do:"login"});store.set("rd_pin",pin);start()}catch(err){pin="";loginView(/Too many/.test(err.message)?err.message:t("wrong"))}
+});
+document.addEventListener("input",e=>{if(e.target.id==="area")form.area=e.target.value});
+document.addEventListener("change",async e=>{
+  if(e.target.id!=="file"||!e.target.files[0])return;
+  try{busy=true;toast("…");const d=await shrink(e.target.files[0]);await api({do:"proof",order_id:open,img:d});form.proof=d;busy=false;render();toast(t("uploaded"))}
+  catch(err){busy=false;toast(err.message)}
+});
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.id==="lang"||b.id==="lang2"){lang=lang==="ar"?"en":"ar";store.set("rd_lang",lang);applyLang();pin?render():loginView();return}
+  if(b.id==="rf"){load();return}
+  if(b.dataset.pay){form.pay=b.dataset.pay;render();return}
+  if(b.dataset.q){const[id,n]=b.dataset.q.split("|");const o=orders.find(x=>x.id===open);const it=o.items.find(i=>String(i.id)===id);form.lines=form.lines||{};const cur=form.lines[id]??it.qty;form.lines[id]=Math.min(Math.max(cur+Number(n),0),it.qty);render();return}
+  const a=b.dataset.a,id=Number(b.dataset.id);
+  if(a==="logout"){pin="";store.del("rd_pin");clearInterval(timer);loginView();return}
+  if(a==="close"){open=null;form={};render();return}
+  if(a==="mode"){open=id;form={mode:b.dataset.m};render();document.getElementById("o"+id)?.scrollIntoView({block:"start",behavior:"smooth"});return}
+  if(a==="taken"){try{b.disabled=true;await api({do:"taken",order_id:id});toast(t("saved"));load()}catch(err){toast(err.message);b.disabled=false}return}
+  if(a==="save"){
+    const o=orders.find(x=>x.id===id);const m=form.mode;
+    if(m==="delivered"||m==="partial"){
+      if(!form.pay){$("#perr").textContent=t("needPay");return}
+      if(form.pay==="transfer"&&!form.proof&&!o.proofs){$("#perr").textContent=t("needProof");return}
+    }
+    const body={do:"result",order_id:id,result:m,pay:form.pay||null,area:form.area??o.area??""};
+    if(m==="partial")body.lines=o.items.map(i=>({id:i.id,bought:form.lines?.[i.id]??i.qty}));
+    try{busy=true;b.disabled=true;await api(body);busy=false;open=null;form={};toast(t("saved"));load()}catch(err){busy=false;b.disabled=false;const p=$("#perr");p?p.textContent=err.message:toast(err.message)}
+  }
+});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&pin)load(true)});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+applyLang();
+pin?start():loginView();
+}
+</script>
+</body>
+</html>
