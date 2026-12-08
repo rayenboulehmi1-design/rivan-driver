@@ -140,6 +140,9 @@ h2.sec{font-size:20px;margin:18px 0 10px}
 .bub{max-width:82%;padding:7px 10px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
 .bub.out{justify-self:end;background:color-mix(in srgb,var(--wa) 14%,var(--card))}
 .bub small{display:block;color:var(--mute);font-size:11px}
+.bub.me{justify-self:end;background:#6d3a8c;color:#fff;border-color:#6d3a8c}.bub.me small{color:#e9dcf3}
+.dcl{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px}.dcl button{flex:0 0 auto;min-width:150px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 12px;font:inherit;cursor:pointer;position:relative}.dcl button b{display:block}.dcl .sub{max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dcl .unread{position:absolute;top:6px;right:8px}
+.dcin{display:flex;gap:8px;margin-top:10px}.dcin textarea{flex:1;min-height:44px;max-height:120px;resize:vertical;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line)}
 @media(max-width:600px){.ov{align-items:flex-end;padding:0}.dlg{border-radius:18px 18px 0 0}.two,.three{grid-template-columns:minmax(0,1fr)}}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:40;max-width:90vw}
 </style>
@@ -245,6 +248,7 @@ function notifyDiff(prev,next){if(!prev)return;const msgs=[];
   next.customers.forEach(c=>{if(c.last_in_at&&c.last_in_at>(pc.get(c.id)||""))msgs.push("💬 New WhatsApp message · "+who(c))});
   const pe=new Map(prev.orders.map(o=>[o.id,(o.events||[]).length]));
   next.orders.forEach(o=>{const ev=o.events||[],n=pe.has(o.id)?pe.get(o.id):ev.length;ev.slice(n).forEach(e=>{if(EVA[e.k])msgs.push(EVA[e.k]+" · #"+o.id)})});
+  const pdu=new Map(((prev.driver_chat)||[]).map(x=>[x.driver_id,Number(x.unread||0)]));((next.driver_chat)||[]).forEach(x=>{if(Number(x.unread)>(pdu.get(x.driver_id)||0)&&!(dc&&dc.id==x.driver_id))msgs.push("💬 Driver "+x.name+": "+String((x.last||{}).body||"").slice(0,60))});
   if(!msgs.length)return;chime();toast(msgs.slice(0,3).join(" · ")+(msgs.length>3?` +${msgs.length-3}`:""));
   try{if(document.hidden&&window.Notification&&Notification.permission==="granted")new Notification("Rivan Scents",{body:msgs.join("\n"),tag:"rc-live"})}catch(e){}}
 async function load(){
@@ -295,7 +299,7 @@ function render(){
   if(!D)return;const s=stats();
   $("#kp").innerHTML=`<div><b>${s.unread}</b><span>new chats</span></div><div><b>${s.spotted}</b><span>orders spotted</span></div><div><b>${s.open}</b><span>to deliver</span></div><div><b>${qar(s.profit)}</b><span>profit this month</span></div>`;
   const al=alerts().length,td=todo().length;
-  const T=[["today","Today",0],["chats","Chats",s.unread+s.spotted],["orders","Orders",0],["stock","Stock",al],["money","Money",0],["more","More",0]];
+  const T=[["today","Today",0],["chats","Chats",s.unread+s.spotted+drvUnread()],["orders","Orders",0],["stock","Stock",al],["money","Money",0],["more","More",0]];
   const sel=k=>k===tab||(k==="more"&&["catalog","customers","settings","more"].includes(tab));
   $("#tabs").innerHTML=T.map(([k,l,n])=>`<button role="tab" data-tab="${k}" aria-selected="${sel(k)}">${ICON[k]}<span>${l}</span>${n?`<i>${n}</i>`:""}</button>`).join("");
   const a=document.activeElement,keep=a&&a.id?{id:a.id,pos:a.selectionStart}:null;
@@ -388,6 +392,23 @@ function chatState(c){
   }
   return{k:"done",lo};
 }
+const DCH=()=>(D&&D.driver_chat)||[],drvUnread=()=>DCH().reduce((a,x)=>a+Number(x.unread||0),0);
+function drvStrip(){const ds=DCH();if(!ds.length)return "";
+  return `<div class="drvchat"><h2 class="sec" style="margin:0 0 6px">🚚 Chat with drivers</h2><div class="dcl">${ds.map(x=>`<button type="button" data-dchat="${x.driver_id}">${Number(x.unread)?`<span class="unread">${x.unread}</span>`:""}<b>${esc(x.name)}</b><div class="sub" dir="auto">${x.last?(x.last.from_driver?"":"You: ")+esc(x.last.body):"No messages yet"}</div>${x.last?`<div class="sub">${ago(x.last.at)}</div>`:""}</button>`).join("")}</div></div>`}
+let dc=null,dcTimer=null;
+function dcBubbles(ms){return ms.length?ms.map(m=>`<div class="bub ${m.from_driver?"":"me"}" dir="auto">${esc(m.body)}<small>${new Date(m.at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Qatar"})}${!m.from_driver&&m.seen_by_driver?" · ✓✓ seen":""}</small></div>`).join(""):`<div class="sub">No messages yet. Say hello 👋</div>`}
+async function dcLoad(first){if(!dc)return;try{const ms=await apiFn("crm_driver_chat",{do:"thread",driver_id:dc.id});if(!dc)return;const box=$("#dcm");if(!box)return;
+  const n=ms.length,lastIn=ms.filter(m=>m.from_driver).length;if(!first&&lastIn>dc.nin)chime();dc.nin=lastIn;
+  const atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<40;box.innerHTML=dcBubbles(ms);if(first||atEnd||n>dc.n)box.scrollTop=box.scrollHeight;dc.n=n;
+  const x=DCH().find(y=>y.driver_id==dc.id);if(x&&Number(x.unread)){x.unread=0;render()}}catch(e){const b=$("#dcm");if(b&&first)b.textContent=errMsg(e)}}
+function dcOpen(id){const x=DCH().find(y=>y.driver_id==id)||{name:dName(id)};dc={id:Number(id),n:0,nin:0};
+  open_(`<div class="row"><h2 class="grow">💬 ${esc(x.name)}</h2><button class="btn" data-act="close">Close</button></div><p class="sub">Only you, your team and this driver see this chat.</p>
+  <div class="msgs" id="dcm" style="max-height:55vh;min-height:200px"><div class="sub">Loading…</div></div>
+  <form class="dcin" id="dcf"><textarea id="dct" placeholder="Write a message" dir="auto" maxlength="1000"></textarea><button class="btn gold">Send</button></form>`);
+  dcLoad(true);clearInterval(dcTimer);dcTimer=setInterval(()=>{if(!dc||!ov.classList.contains("on")||!$("#dcm")){clearInterval(dcTimer);dc=null;return}if(document.visibilityState==="visible")dcLoad(false)},5000);
+  const f=$("#dcf"),ta=$("#dct");ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();f.requestSubmit()}});
+  f.onsubmit=async e=>{e.preventDefault();const b=ta.value.trim();if(!b||!dc)return;const btn=f.querySelector("button");btn.disabled=true;
+    try{await apiFn("crm_driver_chat",{do:"send",driver_id:dc.id,body:b});ta.value="";await dcLoad(false);const box=$("#dcm");if(box)box.scrollTop=box.scrollHeight}catch(er){toast(errMsg(er))}finally{btn.disabled=false;ta.focus()}}}
 function vChats(){
   const all=D.customers.filter(c=>c.last_msg_at).map(c=>({c,st:chatState(c)}));
   const list=all.filter(x=>x.st.k!=="done"),done=all.filter(x=>x.st.k==="done");
@@ -403,7 +424,7 @@ function vChats(){
     return `<div class="card">${head(c)}
     ${c.suggestion&&(c.suggestion.items||[]).length?`<div class="det"><b>Order spotted:</b> ${esc(sugText(c))}</div>`:c.suggestion&&c.suggestion.screenshot?`<div class="det">Screenshot sent. Check the chat and tap the numbers.</div>`:""}
     <div class="row" style="margin-top:10px"><button class="btn gold" data-order="${esc(c.id)}">Take order</button><button class="btn" data-chat="${esc(c.id)}">Chat</button>${waBtn(c.phone,"","Reply")}${c.suggestion?`<button class="btn" data-dismiss="${esc(c.id)}">Not an order</button>`:""}<button class="btn" data-chatdone="${esc(c.id)}">✓ Done, no order</button></div></div>`};
-  return `<div class="bar"><button class="btn gold" data-act="newOrderPick">+ Take an order</button><button class="btn" data-act="newCust">+ Customer</button></div>
+  return `${drvStrip()}<div class="bar"><button class="btn gold" data-act="newOrderPick">+ Take an order</button><button class="btn" data-act="newCust">+ Customer</button></div>
   <div class="list">${list.length?list.map(cardOf).join("")
     :`<div class="empty">${all.length?"All chats are handled. New messages show up here by themselves.":"No WhatsApp chats yet. Every new WhatsApp message shows up here by itself."}</div>`}</div>
   ${done.length?`<details class="card" style="margin-top:12px"><summary><b>Finished chats (${done.length})</b> <span class="sub">confirmation and location sent, ended, or quiet for 3 days</span></summary>
@@ -614,7 +635,7 @@ function vSettings(){
 /* ---- dialogs ---- */
 const ov=$("#ov"),dlg=$("#dlg");
 const open_=h=>{dlg.innerHTML=h;ov.classList.add("on")};
-const close=()=>{ov.classList.remove("on");dlg.innerHTML=""};
+const close=()=>{ov.classList.remove("on");dlg.innerHTML="";dc=null;clearInterval(dcTimer)};
 let card=null;
 function orderCard(cid,order,repeatItems){
   const c=cust(cid);if(!c){pickCustomer();return}
@@ -1042,6 +1063,7 @@ document.addEventListener("click",async e=>{
   if(d.repeat){const h=(pickHist[d.repeat]||[]).find(o=>o.status!=="cancelled"&&o.status!=="no_show")||(pickHist[d.repeat]||[])[0];orderCard(d.repeat,null,h&&h.items);ov.classList.add("on");return}
   if(d.order){orderCard(d.order);ov.classList.add("on");return}
   if(d.chat){chatView(d.chat);return}
+  if(d.dchat){dcOpen(d.dchat);return}
   if(d.dismiss){act("dismiss_suggestion",{customer_id:d.dismiss},"Cleared");return}
   if(d.editc){custForm(cust(d.editc));return}
   if(d.perf){perfForm(perf(d.perf));return}
