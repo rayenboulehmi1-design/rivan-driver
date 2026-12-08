@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Layali Qatar Stock</title>
+<meta name="claude:search" content="A stock-keeping app for a shop: a list of items with live quantities, average cost and low-stock warnings, plus forms to record purchases, sales, returns, damage and adjustments. It opens on a password screen and has a deep night-purple header with summary figures. Also called an inventory tracker or stock CRM.">
+<meta name="theme-color" content="#2b1747">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Layali Stock">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact shop tool. IDEA: a stock ledger book under a night sky (Layali = nights).
+   PICTURE: the live stock list itself. COLOUR: night plum header, white ledger, moon-gold accent, coral for low stock.
+   TYPE: Inter Tight titles, Inter body. LAYOUT: summary strip, tabs, one working column. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4fa,#120c1c);--card:light-dark(#fff,#1d1529);--ink:light-dark(#1b1426,#efeaf7);--mut:light-dark(#6b6380,#a69cbb);--line:light-dark(#e6e1ef,#2f2540);--night:#2b1747;--gold:#e9c46a;--acc:light-dark(#5b2bb5,#b99bff);--low:#e4572e;--ok:#2a9d6f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:600;background:var(--acc);color:#fff}
+button.ghost{background:transparent;color:var(--acc);border:1px solid var(--line)}button.warn{background:var(--low)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+input,select,textarea{width:100%;min-height:44px;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll(".stack td:not([data-l])")){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest("table").rows[0].cells[i]?.textContent||""}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+#lock{min-height:100vh;display:grid;place-items:center;background:var(--night);padding:20px}
+#lock .box{width:min(380px,100%);background:var(--card);border-radius:18px;padding:28px}
+#lock h1{font-size:32px;margin-bottom:6px}#lock p{color:var(--mut);margin:0 0 14px}
+.moon{width:56px;height:56px;margin-bottom:14px}
+.msg{color:var(--low);font-size:14px;min-height:20px;margin-top:8px}
+</style>
+<section id="lock">
+  <form class="box" id="lockForm">
+    <svg class="moon" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="26" fill="#2b1747"/><path d="M34 12a17 17 0 1 0 10 27A14 14 0 0 1 34 12z" fill="#e9c46a"/><circle cx="42" cy="16" r="1.6" fill="#fff"/><circle cx="47" cy="25" r="1" fill="#fff"/></svg>
+    <h1>Layali Qatar</h1>
+    <p id="lockTxt">Stock app. Enter your password.</p>
+    <input id="pw" type="password" autocomplete="current-password" placeholder="Password" required>
+    <input id="pw2" class="hide" type="password" autocomplete="new-password" placeholder="Repeat password">
+    <button style="width:100%;margin-top:12px" id="lockBtn">Open</button>
+    <div class="msg" id="lockMsg"></div>
+  </form>
+</section>
+
+<style>
+header{background:var(--night);color:#fff;padding:16px max(4vw,14px) 0}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top h1{font-size:24px;flex:1}.top .role{font-size:13px;color:var(--gold)}
+.top button{background:rgba(255,255,255,.12);min-height:38px;padding:0 12px;font-size:14px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;margin-top:14px;background:rgba(255,255,255,.12);border-radius:12px;overflow:hidden}
+.sum div{background:var(--night);padding:10px 12px}.sum b{display:block;font:700 clamp(18px,4vw,24px) "Inter Tight",sans-serif}
+.sum span{font-size:13px;color:#cbbfe3}.sum .bad b{color:#ff9b7d}.sum .gd b{color:var(--gold)}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:12px}
+nav button{background:transparent;color:#cbbfe3;border-radius:10px 10px 0 0;flex:none}
+nav button[aria-current=true]{background:var(--bg);color:var(--ink)}
+main{padding:16px max(4vw,14px) 60px;max-width:1240px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 140px}
+.note{font-size:13px;color:var(--mut)}
+</style>
+<div id="app" class="hide">
+<header>
+  <div class="top"><h1>Layali Qatar</h1><span class="role" id="roleTag"></span><button id="refresh">Refresh</button></div>
+  <div class="sum" id="sum"></div>
+  <nav id="tabs">
+    <button data-t="stock" aria-current="true">Stock</button>
+    <button data-t="move" data-edit>Stock in / out</button>
+    <button data-t="hist">History</button>
+    <button data-t="add" data-edit>Add items</button>
+    <button data-t="set">Settings</button>
+  </nav>
+</header>
+<main>
+
+<style>
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.tools input{flex:2 1 200px}.tools select{flex:1 1 140px}
+.chk{display:flex;align-items:center;gap:6px;flex:none;font-size:14px;white-space:nowrap;margin:0;color:var(--ink)}.chk input{width:20px;min-height:20px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden}
+th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+tbody tr{cursor:pointer}tbody tr:hover{background:light-dark(#f3effa,#251b33)}
+.code{font-weight:700;color:var(--acc)}.m-cd,.m-meta{display:none}@media(max-width:600px){.m-cd{display:inline}}.lowb{color:#fff;background:var(--low);border-radius:6px;padding:1px 6px;font-size:12px;margin-left:4px}
+.empty{text-align:center;padding:40px 16px;color:var(--mut)}
+@media(max-width:600px){#stockT thead,#list .c-cd,#list .c-m{display:none}#list tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px;border-bottom:1px solid var(--line)}#list td{border:0;padding:0}#list .c-st{grid-column:2;grid-row:1/3;font-size:20px;align-self:center}#list .c-cat{font-size:13px;color:var(--mut)}#list .empty{grid-column:1/-1}.m-meta{display:block!important;font-size:13px;color:var(--mut)}
+ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<section id="t-stock">
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search code, name or category">
+    <select id="cat"><option value="">All categories</option></select>
+    <label class="chk"><input type="checkbox" id="lowOnly"> Low only</label>
+  </div>
+  <table id="stockT"><thead><tr><th>Code</th><th>Item</th><th>Category</th><th class="num">In stock</th><th class="num">Avg cost</th><th class="num">Sale price</th><th class="num">Value</th></tr></thead><tbody id="list"></tbody></table>
+</section>
+
+<section id="t-move" class="hide">
+  <form class="card" id="mvForm">
+    <h2 style="font-size:22px">Record stock</h2>
+    <label>Type</label>
+    <select id="mvKind">
+      <option value="in">Stock in (purchase)</option><option value="sale">Sale</option><option value="return">Customer return</option>
+      <option value="out">Stock out (used / transfer)</option><option value="damage">Damaged / expired</option><option value="gift">Free gift</option>
+      <option value="adjust">Count correction (+/−)</option>
+    </select>
+    <div id="lines"></div>
+    <button type="button" class="ghost" id="addLine" style="margin-top:10px">+ Another item</button>
+    <div class="row"><div><label>Supplier / customer / invoice</label><input id="mvRef"></div><div><label>Note</label><input id="mvNote"></div></div>
+    <div class="row" style="margin-top:14px;align-items:end"><div class="note" id="mvTotal"></div><button>Save</button></div>
+    <div class="msg" id="mvMsg"></div>
+  </form>
+  <p class="note">Purchases update the average cost. Sales, gifts, damage and stock out are costed at the average cost when saved, so monthly profit is exact.</p>
+</section>
+
+<section id="t-hist" class="hide">
+  <div class="tools"><input id="hq" type="search" placeholder="Filter by item, type, supplier or note"></div>
+  <table class="stack"><thead><tr><th>When</th><th>Item</th><th>Type</th><th class="num">Qty</th><th class="num">Cost</th><th class="num">Price</th><th>Ref / note</th><th></th></tr></thead><tbody id="hlist"></tbody></table>
+</section>
+
+<section id="t-add" class="hide">
+  <form class="card" id="itForm">
+    <h2 style="font-size:22px" id="itTitle">New item</h2>
+    <input type="hidden" id="itId">
+    <div class="row"><div><label>Code</label><input id="itCode" placeholder="e.g. L-001"></div><div style="flex:2 1 220px"><label>Name *</label><input id="itName" required></div></div>
+    <div class="row"><div><label>Category</label><input id="itCat" list="cats"></div><div><label>Unit</label><input id="itUnit" value="pcs"></div></div>
+    <div class="row"><div><label>Sale price (QAR)</label><input id="itPrice" type="number" step="0.01" min="0"></div><div><label>Low-stock alert at</label><input id="itLow" type="number" step="1" min="0" value="5"></div></div>
+    <div class="row" id="openRow"><div><label>Opening stock qty</label><input id="itOq" type="number" step="1" min="0"></div><div><label>Cost per unit (QAR)</label><input id="itOc" type="number" step="0.01" min="0"></div></div>
+    <label>Notes</label><input id="itNotes">
+    <div class="row" style="margin-top:14px"><button>Save item</button><button type="button" class="ghost hide" id="itCancel">Cancel</button><button type="button" class="warn hide" id="itDel">Delete item</button></div>
+    <div class="msg" id="itMsg"></div>
+  </form>
+  <form class="card" id="bulkForm">
+    <h2 style="font-size:22px">Add many at once</h2>
+    <p class="note">One item per line: <b>code, name, qty, cost, sale price, category</b>. Commas or tabs both work, so you can paste straight from Excel or Google Sheets. Only the name is required.</p>
+    <textarea id="bulk" rows="7" placeholder="L-001, Oud candle large, 20, 18, 45, Candles&#10;L-002, Gift box gold, 50, 6.5, 15, Boxes"></textarea>
+    <div class="row" style="margin-top:12px"><div class="note" id="bulkPrev"></div><button>Add items</button></div>
+    <div class="msg" id="bulkMsg"></div>
+  </form>
+  <datalist id="cats"></datalist>
+</section>
+
+<section id="t-set" class="hide">
+  <div class="card" id="pwCard">
+    <h2 style="font-size:22px">Passwords</h2>
+    <p class="note">Team: adds items and records stock. View only: can look, can't change anything. Only the owner can delete, undo and change passwords.</p>
+    <div class="row"><div><label>Who</label><select id="pwRole"><option value="team">Team</option><option value="viewer">View only</option><option value="owner">Owner (you)</option></select></div>
+    <div><label>New password (6+ characters)</label><input id="pwNew" type="password" autocomplete="new-password"></div></div>
+    <div class="row" style="margin-top:12px"><div class="note" id="pwState"></div><button type="button" id="pwSave">Save password</button><button type="button" class="ghost" id="pwClear">Remove access</button></div>
+    <div class="msg" id="pwMsg"></div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:22px">This device</h2>
+    <p class="note">To install it as an app: on iPhone tap Share → Add to Home Screen; on Android or a computer choose Install in the browser menu.</p>
+    <button class="ghost" id="logout">Log out</button>
+  </div>
+</section>
+</main>
+</div>
+
+<style>
+#sheet{position:fixed;inset:0;background:rgba(10,5,20,.55);display:grid;place-items:end center;z-index:9}
+#sheet .in{background:var(--bg);width:min(640px,100%);max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:20px}
+.big{font:700 40px "Inter Tight",sans-serif}
+.minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.minis div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}.minis b{display:block}
+.minis span{font-size:13px;color:var(--mut)}
+.mvl{border-top:1px solid var(--line);padding:8px 0;font-size:14px;display:flex;gap:8px;justify-content:space-between}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--night);color:#fff;padding:10px 18px;border-radius:12px;z-index:10}
+</style>
+<div id="sheet" class="hide"><div class="in" id="sheetIn"></div></div>
+<div id="toast" class="hide"></div>
+
+<script>
+{
+const API="https://tnirpckhfflbxzqardsh.supabase.co/functions/v1/api";
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const q2=n=>Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const q0=n=>Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2});
+const KIND={in:"Stock in",sale:"Sale",return:"Return",out:"Stock out",damage:"Damaged",gift:"Gift",adjust:"Correction"};
+let PW="",ROLE="",D={items:[],moves:[],summary:{}};
+const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
+
+async function call(action,body={}){
+  const r=await fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action,pw:PW,...body})});
+  const j=await r.json().catch(()=>({error:"Network error"}));
+  if(!r.ok||j.error){if(r.status===401&&action!=="login")lock();throw new Error(j.error||"Error")}
+  return j;
+}
+function toast(t){const e=$("toast");e.textContent=t;e.classList.remove("hide");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add("hide"),2200)}
+
+/* lock screen */
+let setupMode=false;
+async function start(){
+  PW=ls.get("lq_pw")||"";
+  if(PW){try{await call("login");return open()}catch{PW=""}}
+  try{const s=await call("status");setupMode=s.setup}catch{$("lockMsg").textContent="Can't reach the server. Check the internet and reload."}
+  if(setupMode){$("lockTxt").textContent="First time: choose the owner password (6+ characters). Keep it safe.";$("pw2").classList.remove("hide");$("lockBtn").textContent="Create and open"}
+}
+$("lockForm").addEventListener("submit",async e=>{
+  e.preventDefault();$("lockMsg").textContent="";
+  const p=$("pw").value;
+  try{
+    if(setupMode){if(p!==$("pw2").value)throw new Error("Passwords don't match");PW=p;await call("setup")}
+    else{PW=p;await call("login")}
+    ls.set("lq_pw",PW);$("pw").value=$("pw2").value="";setupMode=false;$("pw2").classList.add("hide");open();
+  }catch(err){PW="";$("lockMsg").textContent=err.message}
+});
+function lock(){PW="";ls.set("lq_pw",null);$("app").classList.add("hide");$("lock").classList.remove("hide");$("lockTxt").textContent="Stock app. Enter your password.";$("lockBtn").textContent="Open"}
+async function open(){$("lock").classList.add("hide");$("app").classList.remove("hide");await load()}
+
+async function load(){
+  try{D=await call("load")}catch(e){return toast(e.message)}
+  ROLE=D.role;$("roleTag").textContent={owner:"Owner",team:"Team",viewer:"View only"}[ROLE];
+  document.querySelectorAll("[data-edit]").forEach(b=>b.classList.toggle("hide",ROLE==="viewer"));
+  $("pwCard").classList.toggle("hide",ROLE!=="owner");
+  $("pwState").textContent=`Team: ${D.hasTeam?"set":"not set"} · View only: ${D.hasViewer?"set":"not set"}`;
+  drawSum();drawCats();drawList();drawHist();
+  if(!$("lines").children.length)addLine();
+}
+$("refresh").onclick=()=>load().then(()=>toast("Updated"));
+
+function drawSum(){
+  const s=D.summary;
+  $("sum").innerHTML=[
+    ["Items",q0(s.itemCount)],["Stock at cost",q2(s.stockValue)+" QAR"],["Stock at sale price",q2(s.saleValue)+" QAR"],
+    ["Low stock",q0(s.low),s.low?"bad":""],["Sales this month",q2(s.monthSales)+" QAR"],["Profit this month",q2(s.monthProfit)+" QAR","gd"]
+  ].map(([l,v,c])=>`<div class="${c||""}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+}
+function cats(){return [...new Set(D.items.map(i=>i.category).filter(Boolean))].sort()}
+function drawCats(){
+  const c=$("cat").value,cs=cats();
+  $("cat").innerHTML=`<option value="">All categories</option>`+cs.map(x=>`<option>${esc(x)}</option>`).join("");$("cat").value=cs.includes(c)?c:"";
+  $("cats").innerHTML=cs.map(x=>`<option value="${esc(x)}">`).join("");
+}
+
+/* stock list */
+function drawList(){
+  const t=$("q").value.trim().toLowerCase(),c=$("cat").value,lo=$("lowOnly").checked;
+  const rows=D.items.filter(i=>i.active&&(!c||i.category===c)&&(!lo||i.stock<=i.low_alert)&&(!t||`${i.code||""} ${i.name} ${i.category}`.toLowerCase().includes(t)));
+  if(!D.items.length){$("list").innerHTML=`<tr><td colspan="7" class="empty">No items yet. ${ROLE==="viewer"?"":"Go to <b>Add items</b> to add your first ones."}</td></tr>`;return}
+  if(!rows.length){$("list").innerHTML=`<tr><td colspan="7" class="empty">Nothing matches.</td></tr>`;return}
+  $("list").innerHTML=rows.map(i=>`<tr data-id="${i.id}"><td class="code c-cd">${esc(i.code||"—")}</td><td><span class="code m-cd">${esc(i.code?i.code+" ":"")}</span>${esc(i.name)}${i.stock<=i.low_alert?`<span class="lowb">Low</span>`:""}<span class="m-meta">Cost ${q2(i.avg_cost)} · Price ${q2(i.sale_price)} · Value ${q2(Math.max(i.stock,0)*i.avg_cost)}</span></td><td class="c-cat">${esc(i.category)}</td>
+  <td class="num c-st"><b>${q0(i.stock)}</b> ${esc(i.unit)}</td><td class="num c-m" data-l="Cost">${q2(i.avg_cost)}</td><td class="num c-m" data-l="Price">${q2(i.sale_price)}</td><td class="num c-m" data-l="Value">${q2(Math.max(i.stock,0)*i.avg_cost)}</td></tr>`).join("");
+}
+["q","cat","lowOnly"].forEach(id=>$(id).addEventListener("input",drawList));
+$("list").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)itemSheet(+tr.dataset.id)});
+
+function itemSheet(id){
+  const i=D.items.find(x=>x.id===id);if(!i)return;
+  const mv=D.moves.filter(m=>m.item_id===id).slice(0,30);
+  const ed=ROLE!=="viewer";
+  $("sheetIn").innerHTML=`<div class="row" style="align-items:start"><div><span class="code">${esc(i.code||"")}</span><h2 style="font-size:24px">${esc(i.name)}</h2><span class="note">${esc(i.category)} ${i.notes?"· "+esc(i.notes):""}</span></div>
+  <button class="ghost" style="flex:none" data-x>Close</button></div>
+  <div class="big">${q0(i.stock)} <span style="font-size:18px">${esc(i.unit)}</span></div>
+  <div class="minis"><div><b>${q2(i.avg_cost)}</b><span>Avg cost</span></div><div><b>${q2(i.sale_price)}</b><span>Sale price</span></div><div><b>${i.sale_price?q2(i.sale_price-i.avg_cost):"—"}</b><span>Profit / unit</span></div></div>
+  ${ed?`<div class="row"><button data-k="in">+ Stock in</button><button data-k="sale">Sale</button><button class="ghost" data-k="damage">Damaged</button><button class="ghost" data-edit-item>Edit</button></div>`:""}
+  <h3 style="margin:16px 0 4px;font-size:17px">Latest movements</h3>
+  ${mv.length?mv.map(m=>`<div class="mvl"><span>${esc(when(m.created_at))} · ${esc(KIND[m.kind])}${m.ref?" · "+esc(m.ref):""}</span><b class="num">${m.qty>0?"+":""}${q0(m.qty)}</b></div>`).join(""):`<p class="note">No movements yet.</p>`}`;
+  $("sheet").classList.remove("hide");
+  $("sheetIn").onclick=e=>{
+    if(e.target.closest("[data-x]"))return closeSheet();
+    const k=e.target.closest("[data-k]");if(k){closeSheet();tab("move");$("mvKind").value=k.dataset.k;$("lines").innerHTML="";addLine(id);kindUI();return}
+    if(e.target.closest("[data-edit-item]")){closeSheet();editItem(i)}
+  };
+}
+function closeSheet(){$("sheet").classList.add("hide")}
+$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+
+/* tabs */
+function tab(t){document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-current",b.dataset.t===t));
+  document.querySelectorAll("main>section").forEach(s=>s.classList.toggle("hide",s.id!=="t-"+t));try{scrollTo(0,0)}catch{}}
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)tab(b.dataset.t)});
+
+/* movements */
+function opts(sel){return `<option value="">Choose item…</option>`+D.items.filter(i=>i.active).map(i=>`<option value="${i.id}" ${i.id===sel?"selected":""}>${esc((i.code?i.code+" · ":"")+i.name)} (${q0(i.stock)})</option>`).join("")}
+function addLine(sel){
+  const d=document.createElement("div");d.className="row ln";d.style.marginTop="8px";
+  d.innerHTML=`<div style="flex:3 1 220px"><label>Item</label><select class="li">${opts(sel)}</select></div>
+  <div style="flex:1 1 90px"><label>Qty</label><input class="lq" type="number" step="any" inputmode="decimal"></div>
+  <div style="flex:1 1 110px" class="lcw"><label>Cost / unit</label><input class="lc" type="number" step="0.01" min="0" inputmode="decimal"></div>
+  <div style="flex:1 1 110px" class="lpw"><label>Price / unit</label><input class="lp" type="number" step="0.01" min="0" inputmode="decimal"></div>
+  <button type="button" class="ghost" style="flex:none;align-self:end" title="Remove line" data-rm>✕</button>`;
+  $("lines").appendChild(d);kindUI();fillPrice(d);
+}
+function fillPrice(d){const it=D.items.find(i=>i.id===+d.querySelector(".li").value);if(it&&$("mvKind").value==="sale"&&!d.querySelector(".lp").value)d.querySelector(".lp").value=it.sale_price||""}
+function kindUI(){const k=$("mvKind").value;
+  document.querySelectorAll(".lcw").forEach(e=>e.classList.toggle("hide",k!=="in"));
+  document.querySelectorAll(".lpw").forEach(e=>e.classList.toggle("hide",k!=="sale"));
+  document.querySelectorAll(".ln").forEach(fillPrice);
+  document.querySelectorAll(".lq").forEach(e=>e.placeholder=k==="adjust"?"+3 or -2":"");calcTotal()}
+function calcTotal(){const k=$("mvKind").value;let t=0;
+  document.querySelectorAll(".ln").forEach(d=>{const q=Math.abs(+d.querySelector(".lq").value||0);t+=q*(+(k==="in"?d.querySelector(".lc").value:d.querySelector(".lp").value)||0)});
+  $("mvTotal").textContent=k==="in"?`Total cost: ${q2(t)} QAR`:k==="sale"?`Total sale: ${q2(t)} QAR`:""}
+$("mvKind").addEventListener("change",kindUI);
+$("addLine").onclick=()=>addLine();
+$("lines").addEventListener("click",e=>{if(e.target.closest("[data-rm]")){e.target.closest(".ln").remove();if(!$("lines").children.length)addLine();calcTotal()}});
+$("lines").addEventListener("change",e=>{if(e.target.classList.contains("li")){const d=e.target.closest(".ln");d.querySelector(".lp").value="";fillPrice(d)}calcTotal()});
+$("lines").addEventListener("input",calcTotal);
+$("mvForm").addEventListener("submit",async e=>{
+  e.preventDefault();$("mvMsg").textContent="";const kind=$("mvKind").value;
+  const lines=[...document.querySelectorAll(".ln")].map(d=>({item_id:+d.querySelector(".li").value,kind,qty:+d.querySelector(".lq").value,unit_cost:+d.querySelector(".lc").value||0,unit_price:+d.querySelector(".lp").value||0})).filter(l=>l.item_id&&l.qty);
+  if(!lines.length)return $("mvMsg").textContent="Choose an item and a quantity.";
+  if(kind==="in"&&lines.some(l=>!l.unit_cost)&&!window.__noCostOk){window.__noCostOk=1;return $("mvMsg").textContent="A line has no cost; it will use the current average cost. Tap Save again to confirm."}
+  window.__noCostOk=0;
+  try{await call("move",{lines,ref:$("mvRef").value,note:$("mvNote").value});
+    $("lines").innerHTML="";$("mvRef").value=$("mvNote").value="";await load();toast(`${KIND[kind]} saved · ${lines.length} item${lines.length>1?"s":""}`)}
+  catch(err){$("mvMsg").textContent=err.message}
+});
+
+/* history */
+function when(s){const d=new Date(s);return d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}
+function drawHist(){
+  const t=$("hq").value.trim().toLowerCase();
+  const rows=D.moves.filter(m=>!t||`${m.items?.code||""} ${m.items?.name||""} ${KIND[m.kind]} ${m.ref} ${m.note}`.toLowerCase().includes(t));
+  $("hlist").innerHTML=rows.length?rows.map(m=>`<tr><td>${esc(when(m.created_at))}</td><td>${esc((m.items?.code?m.items.code+" · ":"")+(m.items?.name||""))}</td><td>${esc(KIND[m.kind])}</td>
+  <td class="num">${m.qty>0?"+":""}${q0(m.qty)}</td><td class="num">${q2(m.unit_cost)}</td><td class="num">${m.unit_price?q2(m.unit_price):""}</td><td>${esc([m.ref,m.note].filter(Boolean).join(" · "))}</td>
+  <td>${ROLE==="owner"?`<button class="ghost" data-undo="${m.id}" style="min-height:36px">Undo</button>`:""}</td></tr>`).join(""):`<tr><td colspan="8" class="empty">No movements yet.</td></tr>`;
+}
+$("hq").addEventListener("input",drawHist);
+let undoArm=0;
+$("hlist").addEventListener("click",async e=>{const b=e.target.closest("[data-undo]");if(!b)return;
+  if(undoArm!==+b.dataset.undo){undoArm=+b.dataset.undo;b.textContent="Tap to confirm";return}
+  undoArm=0;try{await call("undo",{id:+b.dataset.undo});await load();toast("Movement undone")}catch(err){toast(err.message)}});
+
+/* items */
+function editItem(i){tab("add");$("itTitle").textContent=i?"Edit item":"New item";$("itId").value=i?.id||"";
+  $("itCode").value=i?.code||"";$("itName").value=i?.name||"";$("itCat").value=i?.category||"";$("itUnit").value=i?.unit||"pcs";
+  $("itPrice").value=i?i.sale_price:"";$("itLow").value=i?i.low_alert:5;$("itNotes").value=i?.notes||"";$("itOq").value=$("itOc").value="";
+  $("openRow").classList.toggle("hide",!!i);$("itCancel").classList.toggle("hide",!i);$("itDel").classList.toggle("hide",!i||ROLE!=="owner");$("itDel").textContent="Delete item";$("itMsg").textContent=""}
+$("itCancel").onclick=()=>{editItem(null);tab("stock")};
+$("itForm").addEventListener("submit",async e=>{e.preventDefault();$("itMsg").textContent="";
+  const item={id:+$("itId").value||undefined,code:$("itCode").value,name:$("itName").value,category:$("itCat").value,unit:$("itUnit").value,sale_price:$("itPrice").value,low_alert:$("itLow").value,notes:$("itNotes").value,open_qty:$("itOq").value,open_cost:$("itOc").value};
+  try{await call("item_save",{item});const was=item.id;editItem(null);await load();toast(was?"Item updated":"Item added");if(was)tab("stock")}catch(err){$("itMsg").textContent=/duplicate|unique/i.test(err.message)?"That code is already used.":err.message}});
+$("itDel").onclick=async()=>{if($("itDel").textContent!=="Tap again to delete"){$("itDel").textContent="Tap again to delete";$("itMsg").textContent="This also deletes the item's history.";return}
+  try{await call("item_delete",{id:+$("itId").value});editItem(null);await load();tab("stock");toast("Item deleted")}catch(err){$("itMsg").textContent=err.message}};
+
+function parseBulk(){return $("bulk").value.split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/\t|,/).map(x=>x.trim());
+  return {code:p[0]||"",name:p[1]||"",open_qty:+(p[2]||0)||0,open_cost:+(p[3]||0)||0,sale_price:+(p[4]||0)||0,category:p[5]||""}}).filter(r=>r.name)}
+$("bulk").addEventListener("input",()=>{const r=parseBulk();$("bulkPrev").textContent=r.length?`${r.length} item${r.length>1?"s":""} ready · first: ${r[0].name}`:""});
+$("bulkForm").addEventListener("submit",async e=>{e.preventDefault();$("bulkMsg").textContent="";const rows=parseBulk();
+  if(!rows.length)return $("bulkMsg").textContent="Nothing to add: each line needs at least a name in the 2nd place.";
+  try{const r=await call("items_bulk",{rows});$("bulk").value="";$("bulkPrev").textContent="";await load();toast(`${r.added} of ${rows.length} items added`);
+    if(r.added<rows.length)$("bulkMsg").textContent=`${rows.length-r.added} skipped (code already used).`}catch(err){$("bulkMsg").textContent=err.message}});
+
+/* settings */
+async function pw(clear){$("pwMsg").textContent="";try{await call("set_password",{role:$("pwRole").value,new_pw:$("pwNew").value,clear});
+  if($("pwRole").value==="owner"){PW=$("pwNew").value;ls.set("lq_pw",PW)}$("pwNew").value="";await load();toast(clear?"Access removed":"Password saved")}catch(err){$("pwMsg").textContent=err.message}}
+$("pwSave").onclick=()=>pw(false);$("pwClear").onclick=()=>{if($("pwRole").value==="owner")return $("pwMsg").textContent="The owner password can be changed, not removed.";pw(true)};
+$("logout").onclick=lock;
+
+start();
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
