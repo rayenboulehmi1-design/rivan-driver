@@ -318,7 +318,9 @@ const ICON={today:ic('<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6
  gear:ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
  chev:ic('<path d="M9 6l6 6-6 6"/>'),receipt:ic('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')};
 const oilTotal=()=>D.perfumes.reduce((a,p)=>a+Math.max(Number(p.oil_stock_g)||0,0),0),readyTotal=()=>D.perfumes.reduce((a,p)=>a+Math.max(p.ready_stock||0,0),0);
-const rawMissing=()=>[oilTotal()>0?"":"oil",Number(S("bottles_stock"))>0?"":"empty bottles",Number(S("alcohol_stock_ml"))>0?"":"alcohol"].filter(Boolean);
+const mixTotal=()=>D.perfumes.reduce((a,p)=>a+Math.max(Number(p.mix_ml)||0,0),0);
+const canMix=()=>oilTotal()>0&&Number(S("alcohol_stock_ml"))>0,canFill=()=>mixTotal()>0&&Number(S("bottles_stock"))>0;
+const rawMissing=()=>(canMix()||canFill())?[]:[oilTotal()>0?"":"oil",Number(S("bottles_stock"))>0?"":"empty bottles",Number(S("alcohol_stock_ml"))>0?"":"alcohol"].filter(Boolean);
 const qa=(act,icon,label,cls="")=>`<button type="button" class="qa ${cls}" data-act="${act}"><span class="qi">${ICON[icon]}</span><span>${label}</span></button>`;
 const dayAdd=(d,n)=>{const x=new Date(d+"T12:00");x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
 const dueDay=o=>o.delivery_date||D.today;
@@ -437,7 +439,7 @@ function vStock(){
   <div class="fig tapfig" style="margin-top:12px">
    <button data-act="bottlesForm"><b>${S("bottles_stock")}</b><span>empty bottles & boxes · ${qar(S("bottle_cost"))} each</span><em>+ Add</em></button>
    <button data-act="readyPerf"><b>${act.reduce((s,p)=>s+p.ready_stock,0)}</b><span>ready bottles</span><em>See perfumes</em></button>
-   <button data-sv="oil"><b>${(Math.round(act.reduce((s,p)=>s+Number(p.oil_stock_g),0))/1000).toLocaleString("en",{maximumFractionDigits:2})} kg</b><span>oil left</span><em>See oil</em></button>
+   <button data-sv="oil"><b>${(Math.round(act.reduce((s,p)=>s+Number(p.oil_stock_g),0))/1000).toLocaleString("en",{maximumFractionDigits:2})} kg</b><span>oil left${mixTotal()?` · ${(mixTotal()/1000).toLocaleString("en",{maximumFractionDigits:2})} L mixed`:""}</span><em>See oil</em></button>
    <button data-act="alcForm"><b>${(S("alcohol_stock_ml")/1000).toLocaleString("en",{maximumFractionDigits:2})} L</b><span>alcohol left · ${qar(S("alcohol_cost_per_l"))}/L</span><em>Update</em></button></div>
   <div class="qgrid five">${rawMissing().length?qa("batch","flask","🔒 Production","locked"):qa("batch","flask","Production","main")}${readyTotal()?qa("readyPerf","box","Ready perfumes"):qa("readyPerf","box","🔒 Ready perfumes","locked")}${qa("newSupply","plus","New supply")}</div>
   ${stockView?`<div class="row" style="margin:14px 0 8px"><h2 class="sec grow" style="margin:0">${({ready:"All perfumes",oil:"Raw materials",journal:"Journal"})[stockView]}</h2><button class="btn" data-sv="">✕ Hide</button></div>
@@ -448,11 +450,30 @@ function vStock(){
   </tbody></table></div>`}
   ${D.batches.length?`<h2 class="sec">Recent batches</h2><div class="scroll"><table class="stack"><thead><tr><th>Day</th><th>Perfume</th><th class="n">Bottles</th><th class="n">Oil used</th><th class="n">Alcohol</th><th class="n">Cost/bottle</th></tr></thead><tbody>${D.batches.map(b=>`<tr><td data-l="Day">${nice(b.day)}</td><td data-l="Perfume">${esc(b.perfume)}</td><td class="n" data-l="Bottles">${b.bottles}</td><td class="n" data-l="Oil used">${b.oil_g} g</td><td class="n" data-l="Alcohol">${b.alcohol_ml||0} ml</td><td class="n" data-l="Cost/bottle">${qar(b.cost)}</td></tr>`).join("")}</tbody></table></div>`:""}`:""}`;
 }
-let rp=null,op=null;
-function keepOpening(){if(!op)return;dlg.querySelectorAll("[data-opr],[data-opg]").forEach(i=>{const id=i.dataset.opr||i.dataset.opg;op.vals[id]=op.vals[id]||{r:"",g:""};op.vals[id][i.dataset.opr?"r":"g"]=i.value.trim()});
-  const v=id=>($("#"+id)||{}).value;if($("#opb")){op.bottles=v("opb").trim();op.alc=v("opa").trim();op.rcost=v("oprc").trim();op.ocost=v("opoc").trim()}
-  try{localStorage.setItem("rc_opening",JSON.stringify({vals:op.vals,bottles:op.bottles,alc:op.alc,rcost:op.rcost,ocost:op.ocost}))}catch(e){}}
-function opSummary(){const ps=Object.entries(op.vals).filter(([,v])=>(v.r!==""&&v.r!=null)||(v.g!==""&&v.g!=null)).map(([id,v])=>{const p=D.perfumes.find(x=>x.id===id)||{};return `<span class="pill p" style="margin:2px">${pad(p.code)} ${esc(p.name||"")}: ${v.r!==""&&v.r!=null?esc(v.r)+" ready":""}${v.r&&v.g?" · ":""}${v.g!==""&&v.g!=null?esc(v.g)+" g":""}</span>`});
+let rp=null,op=null,mx=null;
+function prodChooser(){const bot=Number(S("bottles_stock")),oilOK=oilTotal()>0,alcOK=Number(S("alcohol_stock_ml"))>0;
+  const opt=(act,ico,t,sub,ok,why)=>`<button type="button" class="card" ${ok?`data-act="${act}"`:"disabled"} style="display:block;width:100%;text-align:left;margin:8px 0;font:inherit;cursor:${ok?"pointer":"not-allowed"};${ok?"":"opacity:.55"}"><b>${ico} ${t}</b><div class="sub">${ok?sub:"🔒 "+why}</div></button>`;
+  open_(`<div class="row"><h2 class="grow">Production</h2><button class="btn" data-act="close">Close</button></div>
+  ${opt("mixForm","🧪","Mix only (keep aside to rest)","Oil + alcohol become mixed stock for fermentation. Fill the bottles later.",oilOK&&alcOK,"Needs oil and alcohol logged")}
+  ${opt("fillForm","🍾","Fill bottles from a mix",`${(mixTotal()/1000).toLocaleString("en",{maximumFractionDigits:2})} L mixed and waiting · uses empty bottles`,mixTotal()>0&&bot>0,mixTotal()>0?"Needs empty bottles logged":"No mixed stock yet")}
+  ${opt("batchDirect","⚡","Mix and fill now","Oil + alcohol + bottles in one go, straight to ready bottles.",oilOK&&alcOK&&bot>0,"Needs oil, alcohol and empty bottles logged")}`)}
+function keepMix(){if(!mx)return;dlg.querySelectorAll("[data-mxa],[data-mxb]").forEach(i=>{const id=i.dataset.mxa||i.dataset.mxb;mx.vals[id]=mx.vals[id]||{a:"",b:""};mx.vals[id][i.dataset.mxa?"a":"b"]=i.value.trim()})}
+function drawMix(){const fill=mx.mode==="fill",bml=S("bottle_ml")||50,q=mx.q.toLowerCase();
+  const ps=D.perfumes.filter(p=>p.active&&p.code!=null&&(fill?Number(p.mix_ml)>0:Number(p.oil_stock_g)>0)).sort((a,b)=>a.code-b.code).filter(p=>!q||(pad(p.code)+" "+p.name).toLowerCase().includes(q));
+  const v=(id,k)=>(mx.vals[id]||{})[k]??"",days=d=>d?Math.max(Math.round((new Date(D.today)-new Date(d))/864e5),0):null;
+  dlg.innerHTML=`<div class="row"><h2 class="grow">${fill?"🍾 Fill bottles from a mix":"🧪 Mix only"}</h2><button class="btn" data-act="close">Close</button></div>
+  <p class="sub" style="margin:0 0 8px">${fill?`Empty bottles left: <b>${S("bottles_stock")}</b>. Mix used is worked out at ${bml} ml a bottle; type another amount if it was different.`:`Alcohol left: <b>${(S("alcohol_stock_ml")/1000).toLocaleString("en",{maximumFractionDigits:2})} L</b>. The oil and alcohol come off your stock now; the mix waits for filling.`}</p>
+  <input id="mxq" type="search" placeholder="Search number or name" value="${esc(mx.q)}" style="margin-bottom:8px">
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 76px 84px;gap:6px 8px;align-items:center"><span class="sub" style="font-size:12px">Perfume</span><span class="sub" style="font-size:12px">${fill?"Bottles":"Oil (g)"}</span><span class="sub" style="font-size:12px">${fill?"Mix used (ml)":"Alcohol (ml)"}</span>
+  ${ps.map(p=>`<div style="min-width:0;border-top:1px solid var(--line);padding-top:6px"><b>${pad(p.code)}</b> ${esc(p.name)}<div class="sub" style="font-size:12px">${fill?`${Math.round(p.mix_ml)} ml mixed${p.mix_at?` · ${days(p.mix_at)} days resting`:""}`:`${Math.round(p.oil_stock_g)} g oil left`}</div></div>
+    <input data-mxa="${esc(p.id)}" inputmode="${fill?"numeric":"decimal"}" value="${esc(v(p.id,"a"))}" placeholder="0" style="padding:8px;width:100%;box-sizing:border-box">
+    <input data-mxb="${esc(p.id)}" inputmode="decimal" value="${esc(v(p.id,"b"))}" placeholder="${fill&&v(p.id,"a")?Number(v(p.id,"a"))*bml:"0"}" style="padding:8px;width:100%;box-sizing:border-box">`).join("")}</div>
+  ${ps.length?"":`<div class="empty">${fill?"No mixed stock yet.":"No perfume has oil logged."}</div>`}
+  <div class="acts"><button class="btn pri" data-act="saveMix">${fill?"Fill bottles":"Save mix"}</button></div>`}
+function keepOpening(){if(!op)return;dlg.querySelectorAll("[data-opr],[data-opg],[data-opm]").forEach(i=>{const id=i.dataset.opr||i.dataset.opg||i.dataset.opm;op.vals[id]=op.vals[id]||{r:"",g:"",m:""};op.vals[id][i.dataset.opr?"r":i.dataset.opg?"g":"m"]=i.value.trim()});
+  const v=id=>($("#"+id)||{}).value;if($("#opb")){op.bottles=v("opb").trim();op.alc=v("opa").trim();op.rcost=v("oprc").trim();op.ocost=v("opoc").trim();op.mcost=v("opmc").trim()}
+  try{localStorage.setItem("rc_opening",JSON.stringify({vals:op.vals,bottles:op.bottles,alc:op.alc,rcost:op.rcost,ocost:op.ocost,mcost:op.mcost}))}catch(e){}}
+function opSummary(){const ps=Object.entries(op.vals).filter(([,v])=>v.r||v.g||v.m).map(([id,v])=>{const p=D.perfumes.find(x=>x.id===id)||{};return `<span class="pill p" style="margin:2px">${pad(p.code)} ${esc(p.name||"")}: ${[v.r?esc(v.r)+" ready":"",v.g?esc(v.g)+" g oil":"",v.m?esc(v.m)+" ml mixed":""].filter(Boolean).join(" · ")}</span>`});
   return ps.length?`<b>✓ Entered so far (${ps.length}):</b><div style="margin-top:4px">${ps.join("")}</div>`:`<span class="sub">Nothing entered yet. Your numbers stay here until you save, even if you close this.</span>`}
 function drawOpening(){
   const ps=D.perfumes.filter(p=>p.active&&p.code!=null).sort((a,b)=>(a.code??999)-(b.code??999)),q=op.q.toLowerCase();
@@ -461,12 +482,14 @@ function drawOpening(){
   <p class="sub" style="margin:0 0 10px">Count what you have at the office right now. Leave a box empty if you have none. This replaces the numbers in the CRM and can only be saved <b>once</b>.</p>
   <div class="two"><label class="f"><span class="sub">Empty bottles & boxes</span><input id="opb" inputmode="numeric" value="${esc(op.bottles)}" placeholder="e.g. 120"></label><label class="f"><span class="sub">Alcohol (litres)</span><input id="opa" inputmode="decimal" value="${esc(op.alc)}" placeholder="e.g. 10"></label></div>
   <div class="two" style="margin-top:8px"><label class="f"><span class="sub">Cost of one ready bottle (QAR, optional)</span><input id="oprc" inputmode="decimal" value="${esc(op.rcost)}" placeholder="${esc(String(S("bottle_cost")+S("extra_cost")))}"></label><label class="f"><span class="sub">Oil cost per gram (QAR, optional)</span><input id="opoc" inputmode="decimal" value="${esc(op.ocost)}" placeholder="e.g. 0.5"></label></div>
+  <label class="f" style="margin-top:8px"><span class="sub">Cost of 1 ml of mixed perfume (QAR, optional)</span><input id="opmc" inputmode="decimal" value="${esc(op.mcost||"")}" placeholder="e.g. 0.2"></label>
   <div id="opsum" class="card" style="margin:14px 0 0;padding:10px">${opSummary()}</div>
   <h3 style="margin:16px 0 6px">Perfumes</h3><input id="opq" type="search" placeholder="Search number or name" value="${esc(op.q)}" style="margin-bottom:8px">
-  <div style="display:grid;grid-template-columns:minmax(0,1fr) 72px 84px;gap:6px 8px;align-items:center"><span class="sub" style="font-size:12px">Perfume</span><span class="sub" style="font-size:12px">Ready</span><span class="sub" style="font-size:12px">Oil (g)</span>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 58px 66px 70px;gap:6px 6px;align-items:center"><span class="sub" style="font-size:12px">Perfume</span><span class="sub" style="font-size:12px">Ready</span><span class="sub" style="font-size:12px">Oil (g)</span><span class="sub" style="font-size:12px">Mixed (ml)</span>
   ${list.map(p=>`<div style="min-width:0;border-top:1px solid var(--line);padding-top:6px"><b>${pad(p.code)}</b> ${esc(p.name)}</div>
     <input data-opr="${esc(p.id)}" inputmode="numeric" value="${esc(val(p.id,"r"))}" placeholder="0" aria-label="Ready bottles ${esc(p.name)}" style="padding:8px;width:100%;box-sizing:border-box">
-    <input data-opg="${esc(p.id)}" inputmode="decimal" value="${esc(val(p.id,"g"))}" placeholder="0" aria-label="Oil grams ${esc(p.name)}" style="padding:8px;width:100%;box-sizing:border-box">`).join("")}</div>${list.length?"":`<div class="empty">No match.</div>`}
+    <input data-opg="${esc(p.id)}" inputmode="decimal" value="${esc(val(p.id,"g"))}" placeholder="0" aria-label="Oil grams ${esc(p.name)}" style="padding:8px;width:100%;box-sizing:border-box">
+    <input data-opm="${esc(p.id)}" inputmode="decimal" value="${esc(val(p.id,"m"))}" placeholder="0" aria-label="Mixed ml ${esc(p.name)}" style="padding:8px;width:100%;box-sizing:border-box">`).join("")}</div>${list.length?"":`<div class="empty">No match.</div>`}
   <label class="f" style="margin-top:14px"><span class="sub">Your admin password</span><input id="opadm" type="password" autocomplete="current-password"></label>
   <div class="acts"><button class="btn pri" data-act="saveOpening">Save starting stock</button></div>`}
 function drawReady(){
@@ -485,7 +508,8 @@ function drawReady(){
   ${sel?`<div class="card" style="position:sticky;bottom:0;margin-top:14px;border:2px solid #5b2a6e;box-shadow:0 -4px 16px rgba(0,0,0,.08)"><div class="row"><h3 class="grow" style="margin:0">${pad(sel.code)} ${esc(sel.name)}</h3>${av(sel)>0?`<span class="pill g">Available</span>`:`<span class="pill" style="background:#ecebe8;color:#6b6760">🔒 Out of stock</span>`}</div>
     <div class="mini" style="margin-top:10px"><div><b>${sel.ready_stock}</b><span>ready bottles${sel.reserved?` · ${sel.reserved} already ordered`:""}</span></div>
     <div><b>${Math.round(g).toLocaleString("en")} g</b><span>oil left${sel.oil_g_per_bottle?` · ≈ ${Math.max(Math.floor(g/sel.oil_g_per_bottle),0)} more bottles`:""}</span></div>
-    <div><b>${(S("alcohol_stock_ml")/1000).toLocaleString("en",{maximumFractionDigits:2})} L</b><span>alcohol left (total)</span></div></div></div>`:""}`;
+    <div><b>${(S("alcohol_stock_ml")/1000).toLocaleString("en",{maximumFractionDigits:2})} L</b><span>alcohol left (total)</span></div>
+    ${Number(sel.mix_ml)>0?`<div><b>${Math.round(sel.mix_ml)} ml</b><span>mixed, resting${sel.mix_at?" since "+nice(sel.mix_at):""} · ≈ ${Math.floor(sel.mix_ml/(S("bottle_ml")||50))} bottles</span></div>`:""}</div></div>`:""}`;
 }
 function oilView(q){
   const all=D.perfumes.filter(p=>Number(p.oil_stock_g)!==0),list=all.filter(p=>!q||(pad(p.code)+" "+p.name+" "+(p.brand||"")).toLowerCase().includes(q)).sort((a,b)=>b.oil_stock_g-a.oil_stock_g);
@@ -944,7 +968,7 @@ function drawReturn(){
   <div class="two" style="margin-top:10px"><label class="f"><span class="sub">Day</span><input type="date" id="rday" value="${esc(ret.day)}"></label><label class="f"><span class="sub">Reason</span><input id="rnote" value="${esc(ret.note)}" placeholder="Changed their mind, didn't like it…"></label></div>
   <div class="acts"><button class="btn danger" data-act="saveReturn" style="border-color:var(--rouge)">Save return</button></div>`;
 }
-document.addEventListener("input",e=>{if(op&&(e.target.dataset.opr!==undefined||e.target.dataset.opg!==undefined||["opb","opa","oprc","opoc"].includes(e.target.id))){keepOpening();const sm=$("#opsum");if(sm)sm.innerHTML=opSummary();return}if(e.target.id==="opq"&&op){keepOpening();op.q=e.target.value;drawOpening();const i=$("#opq");i.focus();i.setSelectionRange(i.value.length,i.value.length);return}if(e.target.id==="rpq"&&rp){rp.q=e.target.value;drawReady();const i=$("#rpq");i.focus();i.setSelectionRange(i.value.length,i.value.length);return}if(!drv)return;const id=e.target.id,v=e.target.value;if(id==="drdel")drv.delivery=v;else if(id==="drtip")drv.tip=v;else if(id==="drnote")drv.note=v;else if(id==="drday"){drv.day=v||D.today;drawDriver()}else if(id==="drwho"){drv.who=v;drv.res={};drawDriver()}});
+document.addEventListener("input",e=>{if(mx&&e.target.id==="mxq"){keepMix();mx.q=e.target.value;drawMix();const i=$("#mxq");i.focus();i.setSelectionRange(i.value.length,i.value.length);return}if(mx&&(e.target.dataset.mxa!==undefined||e.target.dataset.mxb!==undefined)){keepMix();if(mx.mode==="fill"&&e.target.dataset.mxa){const b=dlg.querySelector(`[data-mxb="${e.target.dataset.mxa}"]`);if(b)b.placeholder=e.target.value?String(Number(e.target.value)*(S("bottle_ml")||50)):"0"}return}if(op&&(e.target.dataset.opr!==undefined||e.target.dataset.opg!==undefined||e.target.dataset.opm!==undefined||["opb","opa","oprc","opoc","opmc"].includes(e.target.id))){keepOpening();const sm=$("#opsum");if(sm)sm.innerHTML=opSummary();return}if(e.target.id==="opq"&&op){keepOpening();op.q=e.target.value;drawOpening();const i=$("#opq");i.focus();i.setSelectionRange(i.value.length,i.value.length);return}if(e.target.id==="rpq"&&rp){rp.q=e.target.value;drawReady();const i=$("#rpq");i.focus();i.setSelectionRange(i.value.length,i.value.length);return}if(!drv)return;const id=e.target.id,v=e.target.value;if(id==="drdel")drv.delivery=v;else if(id==="drtip")drv.tip=v;else if(id==="drnote")drv.note=v;else if(id==="drday"){drv.day=v||D.today;drawDriver()}else if(id==="drwho"){drv.who=v;drv.res={};drawDriver()}});
 document.addEventListener("change",e=>{if(ret&&e.target.id==="rwd"){ret.withDriver=e.target.checked;drawReturn()}});
 document.addEventListener("input",e=>{if(!ret)return;if(e.target.id==="rrf")ret.refund=e.target.value;else if(e.target.id==="rnote")ret.note=e.target.value;else if(e.target.id==="rday")ret.day=e.target.value});
 
@@ -1074,16 +1098,22 @@ document.addEventListener("click",async e=>{
     case"openApp":try{await dsk.install.open()}catch(e){toast(errMsg(e))}break;
     case"newOrderPick":pickCustomer();break;
     case"newPerf":perfForm();break;
-    case"batch":{const m=rawMissing();if(m.length){open_(`<h2>🔒 Production is locked</h2><p>You can't make perfumes until the raw materials are logged. Missing: <b>${m.join(", ")}</b>.</p><p class="sub">${S("opening_stock_done")?"Log what you bought with New supply.":"First enter the stock you already have (one time), then use New supply for new purchases."} Production unlocks by itself once oil, empty bottles and alcohol are all in stock.</p><div class="acts"><button class="btn" data-act="close">Close</button>${S("opening_stock_done")?"":`<button class="btn" data-act="opening">Starting stock</button>`}<button class="btn pri" data-act="newSupply">New supply</button></div>`);break}batchForm();break}
+    case"batchDirect":batchForm();break;
+    case"mixForm":mx={mode:"mix",vals:{},q:""};drawMix();ov.classList.add("on");break;
+    case"fillForm":mx={mode:"fill",vals:{},q:""};drawMix();ov.classList.add("on");break;
+    case"saveMix":{keepMix();const items=Object.entries(mx.vals).filter(([,v])=>(v.a||"")!==""||(v.b||"")!=="").map(([pid,v])=>mx.mode==="mix"?{perfume_id:pid,oil_g:v.a,alcohol_ml:v.b}:{perfume_id:pid,bottles:v.a,mix_ml:v.b});
+      if(!items.length)return toast("Enter at least one perfume");
+      try{busy=true;await apiFn("crm_mix",{do:mx.mode,items});const md=mx.mode;mx=null;close();toast(md==="mix"?"Mix saved. It rests until you fill it":"Bottles filled and added to ready stock");await load()}catch(er){toast(errMsg(er))}finally{busy=false}break}
+    case"batch":{const m=rawMissing();if(m.length){open_(`<h2>🔒 Production is locked</h2><p>You can't make perfumes until the raw materials are logged. Missing: <b>${m.join(", ")}</b>.</p><p class="sub">${S("opening_stock_done")?"Log what you bought with New supply.":"First enter the stock you already have (one time), then use New supply for new purchases."} Production unlocks by itself once oil, empty bottles and alcohol are all in stock.</p><div class="acts"><button class="btn" data-act="close">Close</button>${S("opening_stock_done")?"":`<button class="btn" data-act="opening">Starting stock</button>`}<button class="btn pri" data-act="newSupply">New supply</button></div>`);break}prodChooser();break}
     case"newSupply":open_(`<div class="row"><h2 class="grow">New supply</h2><button class="btn" data-act="close">Close</button></div><p class="sub" style="margin:0 0 12px">Record what you bought. Stock and costs update by themselves.</p>
       <div class="qgrid two">${qa("scanBill","scan","Scan the bill","main")}${qa("buyOil","drop","Oil bought")}${qa("buyBottles","box","Bottles & boxes bought")}${qa("buyAlcohol","flask","Alcohol bought")}</div>
       <h3 style="margin:18px 0 8px">Stock lists</h3><div class="row"><button class="btn" data-svc="ready">All perfumes</button><button class="btn" data-svc="oil">Raw materials</button><button class="btn" data-svc="journal">Journal</button></div>`);break;
     case"opening":if(!op){let dr=null;try{dr=JSON.parse(localStorage.getItem("rc_opening")||"null")}catch(e){}op=dr&&dr.vals?{...dr,q:""}:{vals:{},q:"",bottles:"",alc:"",rcost:"",ocost:""}}drawOpening();ov.classList.add("on");break;
-    case"saveOpening":{keepOpening();const items=Object.entries(op.vals).filter(([,v])=>v.r!==""||v.g!=="").map(([pid,v])=>({perfume_id:pid,ready:v.r,oil_g:v.g}));
+    case"saveOpening":{keepOpening();const items=Object.entries(op.vals).filter(([,v])=>v.r!==""||v.g!==""||(v.m||"")!=="").map(([pid,v])=>({perfume_id:pid,ready:v.r,oil_g:v.g,mix_ml:v.m||""}));
       const adm=($("#opadm")||{}).value||"";if(!adm)return toast("Enter your admin password");
       if(!items.length&&op.bottles===""&&op.alc==="")return toast("Enter at least one number");
       if(t.dataset.arm!=="1"){t.dataset.arm="1";t.textContent="Tap again to save. This can only be done once";return}
-      try{busy=true;const r=await apiFn("crm_opening_stock",{admin:adm,items,bottles:op.bottles,alcohol_ml:op.alc===""?"":String(Math.round(Number(op.alc)*1000)),ready_cost:op.rcost,oil_cost_per_g:op.ocost});close();op=null;try{localStorage.removeItem("rc_opening")}catch(e){}toast(`Starting stock saved: ${r.ready} ready bottles`);await load()}catch(er){toast(errMsg(er));t.dataset.arm="";t.textContent="Save starting stock"}finally{busy=false}break}
+      try{busy=true;const r=await apiFn("crm_opening_stock",{admin:adm,items,bottles:op.bottles,alcohol_ml:op.alc===""?"":String(Math.round(Number(op.alc)*1000)),ready_cost:op.rcost,oil_cost_per_g:op.ocost,mix_cost_per_ml:op.mcost||""});close();op=null;try{localStorage.removeItem("rc_opening")}catch(e){}toast(`Starting stock saved: ${r.ready} ready bottles`);await load()}catch(er){toast(errMsg(er));t.dataset.arm="";t.textContent="Save starting stock"}finally{busy=false}break}
     case"readyPerf":if(!readyTotal()){const m=rawMissing();open_(`<h2>🔒 No ready perfumes yet</h2><p>Ready perfumes come from Production.${m.length?` Production is locked until you log: <b>${m.join(", ")}</b>.`:" Tap Production to fill bottles."}</p><div class="acts"><button class="btn" data-act="close">Close</button>${m.length?`<button class="btn pri" data-act="newSupply">New supply</button>`:`<button class="btn pri" data-act="batch">Production</button>`}</div>`);break}rp={sel:null,q:""};drawReady();ov.classList.add("on");break;
     case"buyOil":oilBuyForm();break;
     case"buyBottles":expenseForm("bottles");break;
