@@ -270,6 +270,14 @@ function todo(){
 }
 
 /* ---- render ---- */
+let lastMoTab="",lastMoF="";
+function motion(){const v=$("#view");if(!v)return;const changed=tab!==lastMoTab||oF!==lastMoF;lastMoTab=tab;lastMoF=oF;
+  if(!changed||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  v.classList.remove("mo-in");void v.offsetWidth;v.classList.add("mo-in");
+  [...v.querySelectorAll(".card,.tile,.hero,.stats>*,.fig>*,.qgrid>*,.recv,.mi,.ti-row,.list>*")].slice(0,40).forEach((el,i)=>{el.style.setProperty("--d",Math.min(i,14)*35+"ms");el.classList.add("mo")});
+  v.querySelectorAll(".stats b,.hero b,.fig b,.mini b").forEach(b=>{const t=b.textContent,m=t.match(/^([^0-9-]*)(-?[\d,]+(?:\.\d+)?)(.*)$/);if(!m)return;const end=parseFloat(m[2].replace(/,/g,""));if(!isFinite(end)||Math.abs(end)<2)return;
+    const dec=(m[2].split(".")[1]||"").length,t0=performance.now(),dur=650,fmt=x=>x.toLocaleString("en",{minimumFractionDigits:dec,maximumFractionDigits:dec});
+    const step=now=>{const k=Math.min((now-t0)/dur,1),e=1-Math.pow(1-k,3);b.textContent=m[1]+fmt(end*e)+m[3];if(k<1)requestAnimationFrame(step);else b.textContent=t};requestAnimationFrame(step)})}
 function render(){
   if(!D)return;const s=stats();
   $("#kp").innerHTML=`<div><b>${s.unread}</b><span>new chats</span></div><div><b>${s.spotted}</b><span>orders spotted</span></div><div><b>${s.open}</b><span>to deliver</span></div><div><b>${qar(s.profit)}</b><span>profit this month</span></div>`;
@@ -279,6 +287,7 @@ function render(){
   $("#tabs").innerHTML=T.map(([k,l,n])=>`<button role="tab" data-tab="${k}" aria-selected="${sel(k)}">${ICON[k]}<span>${l}</span>${n?`<i>${n}</i>`:""}</button>`).join("");
   const a=document.activeElement,keep=a&&a.id?{id:a.id,pos:a.selectionStart}:null;
   $("#view").innerHTML=({today:vToday,more:vMore,chats:vChats,orders:vOrders,stock:vStock,money:vMoney,catalog:vCatalog,customers:vCustomers,settings:vSettings})[tab]();
+  motion();
   if(tab==="settings")drawReset();
   if(tab==="more")drawInstall();
   if(tab==="stock"&&stockView==="journal")drawJournal();
@@ -1205,6 +1214,27 @@ table{background:#fff;border-radius:14px}
 :root,:root[data-theme]{--bg:#f7f3fa;--line:#e8def0;--gold:#6d3a8c;--gold2:#9a6bb8;--goldsoft:#efe5f6;--plum:#4a1f5e;--plumsoft:#efe5f6;--sh:0 1px 2px rgba(60,20,80,.06),0 6px 18px rgba(60,20,80,.08)}
 body{background:var(--bg)}
 .top{box-shadow:0 2px 12px rgba(60,20,80,.06)}
+/* MOTION */
+@keyframes moUp{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes moFade{from{opacity:0}to{opacity:1}}
+@keyframes sheetUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(217,45,32,.45)}50%{box-shadow:0 0 0 6px rgba(217,45,32,0)}}
+@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+#view.mo-in{animation:moFade .25s ease both}
+.mo{animation:moUp .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0ms)}
+.ov.on #dlg,.ov.on>div{animation:sheetUp .32s cubic-bezier(.2,.8,.2,1) both}
+.ov.on{animation:moFade .2s ease both}
+button,a.btn,a.wa,.qa,.chip,.mi,.recv{transition:transform .14s ease,box-shadow .2s ease,background-color .2s ease,filter .2s}
+button:active,a.btn:active,a.wa:active,.qa:active,.chip:active,.mi:active,.recv:active{transform:scale(.96)}
+@media (hover:hover){.qa:hover,.recv:hover,.fig.tap button:hover,.tapfig button:hover,.card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(60,20,80,.12)}}
+.card,.tile,.fig>*{transition:transform .2s ease,box-shadow .2s ease}
+#tabs button[aria-selected=true]{transition:background-color .25s ease}
+#tabs button[aria-selected=true] svg{animation:pop .35s ease}
+#tabs i,.unread{animation:pop .4s ease,pulse 2.2s ease-in-out 1s infinite}
+.qa.main{background-image:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.18) 50%,transparent 70%);background-size:200% 100%;animation:shimmer 3.5s ease-in-out infinite}
+.stats>button:first-child{background-size:200% 200%;transition:background-position .6s ease}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 body.vo [data-hand],body.vo [data-act=newOrderPick],body.vo [data-act=newCust],body.vo [data-act=batch],body.vo [data-act=opening],body.vo .asg,body.vo a.wa,body.vo [data-mark],body.vo #accBox,body.vo #resetBox,body.vo #drvBox form,body.vo .more-acts{display:none!important}
 #lo{margin-inline-start:6px}
 </style></body></html>
