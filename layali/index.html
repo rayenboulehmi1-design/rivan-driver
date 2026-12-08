@@ -68,7 +68,7 @@ header{background:var(--night);color:#fff;padding:16px max(4vw,14px) 0}
 nav{display:flex;gap:4px;overflow-x:auto;margin-top:12px}
 nav button{background:transparent;color:#cbbfe3;border-radius:10px 10px 0 0;flex:none}
 nav button[aria-current=true]{background:var(--bg);color:var(--ink)}
-nav button.sup{color:var(--gold)}nav button.sup[aria-current=true]{color:var(--acc)}
+nav button.sup{color:var(--gold)}nav button.sup[aria-current=true]{color:var(--acc)}.emptyb{color:var(--mut);background:var(--soft);border-radius:6px;padding:1px 6px;font-size:12px;margin-left:4px}
 main{padding:16px max(4vw,14px) 60px;max-width:1240px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 140px}
@@ -80,6 +80,7 @@ main{padding:16px max(4vw,14px) 60px;max-width:1240px;margin:0 auto}
   <div class="sum" id="sum"></div>
   <nav id="tabs">
     <button data-t="stock" aria-current="true">Stock</button>
+    <button data-t="items" class="sup" data-edit>+ Add items</button>
     <button data-t="supply" class="sup" data-edit>+ Add supply</button>
     <button data-t="move" data-edit>Sales &amp; stock out</button>
     <button data-t="hist">History</button>
@@ -110,7 +111,7 @@ tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover{background:var(--soft)}
   <div class="chips" id="chips" role="group" aria-label="Groups"></div>
   <div class="tools">
     <input id="q" type="search" placeholder="Search name or code">
-    <label class="chk"><input type="checkbox" id="lowOnly"> Low only</label>
+    <select id="show" style="flex:0 1 190px"><option value="">All items</option><option value="low">Low stock</option><option value="empty">Empty (0 in stock)</option><option value="instock">In stock only</option></select>
   </div>
   <table id="stockT"><thead><tr><th>Item</th><th>Group</th><th class="num">In stock</th><th class="num">Cost</th><th class="num">Sale price</th><th class="num">Value</th></tr></thead><tbody id="list"></tbody></table>
 </section>
@@ -129,6 +130,19 @@ tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover{background:var(--soft)}
 .stot b{font:700 22px "Inter Tight",sans-serif}
 @media(max-width:600px){.srow{grid-template-columns:76px minmax(0,1fr)}.pic{width:76px;height:76px}.sf{grid-template-columns:repeat(2,minmax(0,1fr))}.sf .w2,.sf .w3,.sf .w4{grid-column:span 1}.sf .w6,.sf .wn{grid-column:1/-1}}
 </style>
+<section id="t-items" class="hide">
+  <div class="card">
+    <h2 style="font-size:24px">Add items</h2>
+    <p class="note" style="margin:4px 0 0">Build your list of products: photo, name, group and prices. They're saved with <b>0 in stock</b>. When goods arrive, use <b>+ Add supply → Add all empty items</b> and type how many came.</p>
+  </div>
+  <form id="itmForm">
+    <div id="irows"></div>
+    <div class="row" style="margin-top:12px"><button type="button" class="ghost" id="addIRow">+ Add another item</button></div>
+    <div class="stot"><div><span class="note">Items in this list</span><br><b id="iCount">0</b></div><button id="iSave" style="flex:none;min-width:150px">Save items</button></div>
+    <div class="msg" id="iMsg"></div>
+  </form>
+</section>
+
 <section id="t-supply" class="hide">
   <form id="supForm">
     <div class="card">
@@ -138,7 +152,7 @@ tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover{background:var(--soft)}
       <datalist id="supList"></datalist>
     </div>
     <div id="srows"></div>
-    <div class="row" style="margin-top:12px"><button type="button" class="ghost" id="addRow">+ Add another item</button></div>
+    <div class="row" style="margin-top:12px"><button type="button" class="ghost" id="addRow">+ Add another item</button><button type="button" class="ghost" id="addEmpty">+ Add all empty items</button></div>
     <div class="stot"><div><span class="note">Total paid</span><br><b id="supTotal">0.00 QAR</b></div><div><span class="note">Will sell for</span><br><b id="supSell">0.00 QAR</b></div><div><span class="note">Expected profit</span><br><b id="supProfit" style="color:var(--ok)">0.00 QAR</b></div><button id="supSave" style="flex:none;min-width:150px">Save supply</button></div>
     <div class="msg" id="supMsg"></div>
   </form>
@@ -238,6 +252,7 @@ async function call(action,body={}){
   return j;
 }
 function toast(t){const e=$("toast");e.textContent=t;e.classList.remove("hide");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add("hide"),2600)}
+const badge=i=>i.stock<=0?`<span class="emptyb">Empty</span>`:i.stock<=i.low_alert?`<span class="lowb">Low</span>`:"";
 const thumb=(u,cls="thumb")=>img(u)?`<img class="${cls}" src="${img(u)}" alt="" loading="lazy">`:`<span class="noimg" aria-hidden="true">—</span>`;
 
 /* shrink a chosen photo to max 1000px JPEG before upload */
@@ -275,6 +290,7 @@ async function load(){
   $("supList").innerHTML=[...new Set(D.supplies.map(s=>s.supplier).filter(Boolean))].map(s=>`<option value="${esc(s)}">`).join("");
   if(!$("lines").children.length)addLine();
   if(!$("srows").children.length)addRow();
+  if(!$("irows").children.length)addIRow();
 }
 $("refresh").onclick=()=>load().then(()=>toast("Updated"));
 
@@ -282,7 +298,7 @@ function drawSum(){
   const s=D.summary;
   $("sum").innerHTML=[
     ["Items",q0(s.itemCount)],["Stock at cost",q2(s.stockValue)+" QAR"],["Stock at sale price",q2(s.saleValue)+" QAR"],
-    ["Low stock",q0(s.low),s.low?"bad":""],["Sales this month",q2(s.monthSales)+" QAR"],["Profit this month",q2(s.monthProfit)+" QAR","gd"]
+    ["Low / empty items",`${q0(s.low)} / ${q0(s.empty||0)}`,s.low?"bad":""],["Sales this month",q2(s.monthSales)+" QAR"],["Profit this month",q2(s.monthProfit)+" QAR","gd"]
   ].map(([l,v,c])=>`<div class="${c||""}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
 }
 /* group names: the saved groups, plus any group an item already uses */
@@ -313,15 +329,15 @@ $("chips").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(
 
 /* stock list */
 function drawList(){
-  const t=$("q").value.trim().toLowerCase(),lo=$("lowOnly").checked;
-  const rows=D.items.filter(i=>i.active&&(!GRP||i.category===GRP)&&(!lo||i.stock<=i.low_alert)&&(!t||`${i.code||""} ${i.name} ${i.category}`.toLowerCase().includes(t)));
+  const t=$("q").value.trim().toLowerCase(),sh=$("show").value;
+  const rows=D.items.filter(i=>i.active&&(!GRP||i.category===GRP)&&(!sh||(sh==="low"&&i.stock>0&&i.stock<=i.low_alert)||(sh==="empty"&&i.stock<=0)||(sh==="instock"&&i.stock>0))&&(!t||`${i.code||""} ${i.name} ${i.category}`.toLowerCase().includes(t)));
   if(!D.items.length){$("list").innerHTML=`<tr><td colspan="6" class="empty">No items yet. ${ROLE==="viewer"?"":"Tap <b>+ Add supply</b> to add your first delivery."}</td></tr>`;return}
   if(!rows.length){$("list").innerHTML=`<tr><td colspan="6" class="empty">Nothing matches.</td></tr>`;return}
-  $("list").innerHTML=rows.map(i=>`<tr data-id="${i.id}"><td><div class="nm">${thumb(i.image_url)}<div>${i.code?`<span class="code">${esc(i.code)}</span> `:""}${esc(i.name)}${i.stock<=i.low_alert?`<span class="lowb">Low</span>`:""}
+  $("list").innerHTML=rows.map(i=>`<tr data-id="${i.id}"><td><div class="nm">${thumb(i.image_url)}<div>${i.code?`<span class="code">${esc(i.code)}</span> `:""}${esc(i.name)}${badge(i)}
   <span class="m-meta">${esc(i.category)} · Cost ${q2(i.avg_cost)} · Sells ${q2(i.sale_price)}</span></div></div></td><td class="c-cat">${esc(i.category)}</td>
   <td class="num c-st"><b>${q0(i.stock)}</b> ${esc(i.unit)}</td><td class="num c-m">${q2(i.avg_cost)}</td><td class="num c-m">${q2(i.sale_price)}</td><td class="num c-m">${q2(Math.max(i.stock,0)*i.avg_cost)}</td></tr>`).join("");
 }
-["q","lowOnly"].forEach(id=>$(id).addEventListener("input",drawList));
+["q","show"].forEach(id=>$(id).addEventListener("input",drawList));
 $("list").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)itemSheet(+tr.dataset.id)});
 
 function itemSheet(id){
@@ -332,7 +348,7 @@ function itemSheet(id){
   ${img(i.image_url)?`<img class="hero" src="${img(i.image_url)}" alt="">`:""}
   <div class="big">${q0(i.stock)} <span style="font-size:18px">${esc(i.unit)}</span></div>
   <div class="minis"><div><b>${q2(i.avg_cost)}</b><span>Avg cost</span></div><div><b>${q2(i.sale_price)}</b><span>Sale price</span></div><div><b>${i.sale_price?q2(i.sale_price-i.avg_cost):"—"}</b><span>Profit / piece</span></div></div>
-  ${ed?`<div class="row"><button data-sup>+ Restock</button><button data-k="sale">Sale</button><button class="ghost" data-k="damage">Damaged</button><button class="ghost" data-edit-item>Edit</button></div>`:""}
+  ${ed?`<div class="row"><button data-sup>${i.stock<=0?"+ Add stock":"+ Restock"}</button><button data-k="sale">Sale</button><button class="ghost" data-k="damage">Damaged</button><button class="ghost" data-edit-item>Edit</button></div>`:""}
   <h3 style="margin:16px 0 4px;font-size:17px">Latest movements</h3>
   ${mv.length?mv.map(m=>`<div class="mvl"><span>${esc(when(m.created_at))} · ${esc(KIND[m.kind])}${m.ref?" · "+esc(m.ref):""}</span><b class="num">${m.qty>0?"+":""}${q0(m.qty)}</b></div>`).join(""):`<p class="note">No movements yet.</p>`}`;
   $("sheet").classList.remove("hide");
@@ -398,10 +414,10 @@ function setMode(d,m){d.dataset.mode=m;d.querySelectorAll("[data-m]").forEach(b=
 function pickOld(d){const it=D.items.find(i=>i.id===+d.querySelector(".sItem").value);const p=d.querySelector(".pic");
   if(it&&!d._photo){p.style.backgroundImage=img(it.image_url)?`url('${img(it.image_url)}')`:"";p.classList.toggle("has",!!img(it.image_url));p.firstChild.textContent=img(it.image_url)?"Tap to change":"Tap to add photo"}
   if(it&&!d.querySelector(".sSell").value)d.querySelector(".sSell").value=it.sale_price||"";
-  if(it&&!d.querySelector(".sCost").value&&it.avg_cost)d.querySelector(".sCost").placeholder=q2(it.avg_cost)+" last";supTotals()}
+  if(it&&!d.querySelector(".sCost").value&&it.avg_cost){if(it.stock<=0)d.querySelector(".sCost").value=it.avg_cost;else d.querySelector(".sCost").placeholder=q2(it.avg_cost)+" last"}supTotals()}
 const rowFilled=d=>d.querySelector(".sQty").value||d.querySelector(".sName").value||d._photo;
 function supTotals(){let t=0,s=0;
-  document.querySelectorAll(".srow").forEach(d=>{const q=+d.querySelector(".sQty").value||0,c=+d.querySelector(".sCost").value||0,p=+d.querySelector(".sSell").value||0;t+=q*c;s+=q*p;
+  document.querySelectorAll("#srows .srow").forEach(d=>{const q=+d.querySelector(".sQty").value||0,c=+d.querySelector(".sCost").value||0,p=+d.querySelector(".sSell").value||0;t+=q*c;s+=q*p;
     d.querySelector(".lt").innerHTML=q?`Line: <b>${q2(q*c)}</b> paid · profit <b>${q2(q*(p-c))}</b>${c&&p?` (${Math.round((p-c)/p*100)}%)`:""}`:""});
   $("supTotal").textContent=q2(t)+" QAR";$("supSell").textContent=q2(s)+" QAR";$("supProfit").textContent=q2(s-t)+" QAR"}
 $("srows").addEventListener("click",e=>{const d=e.target.closest(".srow");if(!d)return;
@@ -412,11 +428,14 @@ $("srows").addEventListener("change",async e=>{const d=e.target.closest(".srow")
   if(e.target.classList.contains("sItem")){d.querySelector(".sSell").value="";pickOld(d)}
   if(e.target.classList.contains("sFile")){const f=e.target.files[0];if(!f)return;
     try{d._photo=await shrink(f);const p=d.querySelector(".pic");p.style.backgroundImage=`url('${d._photo}')`;p.classList.add("has")}catch(x){toast(x.message)}}});
+$("addEmpty").onclick=()=>{const em=D.items.filter(i=>i.active&&i.stock<=0&&(!GRP||i.category===GRP));if(!em.length)return toast("No empty items");
+  const used=new Set([...document.querySelectorAll("#srows .srow")].filter(d=>d.dataset.mode==="old").map(d=>+d.querySelector(".sItem").value));
+  document.querySelectorAll("#srows .srow").forEach(d=>{if(!rowFilled(d))d.remove()});let n=0;em.forEach(i=>{if(!used.has(i.id)){addRow(i.id);n++}});toast(`${n} empty item${n===1?"":"s"} added. Fill in how many came.`)};
 $("addRow").onclick=()=>{const d=addRow();d.scrollIntoView({behavior:"smooth",block:"center"});d.querySelector(".sName").focus({preventScroll:true})};
 
 $("supForm").addEventListener("submit",async e=>{
   e.preventDefault();$("supMsg").textContent="";
-  const rows=[...document.querySelectorAll(".srow")].filter(rowFilled);
+  const rows=[...document.querySelectorAll("#srows .srow")].filter(rowFilled);
   if(!rows.length)return $("supMsg").textContent="Add at least one item.";
   for(const [n,d] of rows.entries()){
     const old=d.dataset.mode==="old",who=`Item ${n+1}`;
@@ -440,6 +459,54 @@ $("supForm").addEventListener("submit",async e=>{
     await load();tab("stock");toast(`Supply saved · ${r.items} item${r.items>1?"s":""} · ${q2(r.total)} QAR`);
   }catch(x){$("supMsg").textContent=x.message}
   finally{btn.disabled=false;btn.textContent="Save supply"}
+});
+
+/* ADD ITEMS (empty, 0 in stock) */
+function addIRow(){
+  const last=$("irows").lastElementChild,g=last?last.querySelector(".iGrp").value:GRP;
+  const d=document.createElement("div");d.className="srow irow";
+  d.innerHTML=`<label class="pic">Tap to add photo<input type="file" accept="image/*" class="iFile"></label>
+  <div class="sf">
+    <div class="w4"><label>Item name *</label><input class="iName" placeholder="e.g. Prayer mat velvet green"></div>
+    <div class="w2"><label>Group *</label><select class="gsel iGrp">${groupOpts(g==="__new"?"":g)}</select></div>
+    <div class="w2"><label>Code</label><input class="iCode" placeholder="optional"></div>
+    <div class="w2"><label>Bought at (each)</label><input class="iCost" type="number" min="0" step="0.01" inputmode="decimal"></div>
+    <div class="w2"><label>Sell at (each)</label><input class="iSell" type="number" min="0" step="0.01" inputmode="decimal"></div>
+    <div class="w6 lt"></div>
+  </div>
+  <button type="button" class="rm" title="Remove this item" aria-label="Remove this item">✕</button>`;
+  $("irows").appendChild(d);iCount();return d;
+}
+const iFilled=d=>d.querySelector(".iName").value.trim()||d._photo;
+function iCount(){const rows=[...document.querySelectorAll(".irow")];$("iCount").textContent=rows.filter(iFilled).length;
+  rows.forEach(d=>{const c=+d.querySelector(".iCost").value||0,p=+d.querySelector(".iSell").value||0;d.querySelector(".lt").innerHTML=c&&p?`Profit per piece: <b>${q2(p-c)}</b> (${Math.round((p-c)/p*100)}%)`:""})}
+$("irows").addEventListener("input",iCount);
+$("irows").addEventListener("click",e=>{const d=e.target.closest(".irow");if(d&&e.target.closest(".rm")){d.remove();if(!$("irows").children.length)addIRow();iCount()}});
+$("irows").addEventListener("change",async e=>{const d=e.target.closest(".irow");if(!d||!e.target.classList.contains("iFile"))return;const f=e.target.files[0];if(!f)return;
+  try{d._photo=await shrink(f);const p=d.querySelector(".pic");p.style.backgroundImage=`url('${d._photo}')`;p.classList.add("has");iCount()}catch(x){toast(x.message)}});
+$("addIRow").onclick=()=>{const d=addIRow();d.scrollIntoView({behavior:"smooth",block:"center"});d.querySelector(".iName").focus({preventScroll:true})};
+$("itmForm").addEventListener("submit",async e=>{
+  e.preventDefault();$("iMsg").textContent="";
+  const rows=[...document.querySelectorAll(".irow")].filter(iFilled);
+  if(!rows.length)return $("iMsg").textContent="Add at least one item.";
+  for(const [n,d] of rows.entries()){
+    if(!d.querySelector(".iName").value.trim())return $("iMsg").textContent=`Item ${n+1}: type the item name.`;
+    if(!d.querySelector(".iGrp").value||d.querySelector(".iGrp").value==="__new")return $("iMsg").textContent=`Item ${n+1}: choose a group.`;
+  }
+  const btn=$("iSave");btn.disabled=true;
+  try{
+    const out=[];let up=0;const nPh=rows.filter(d=>d._photo).length;
+    for(const d of rows){let url;if(d._photo){btn.textContent=`Uploading photo ${++up} of ${nPh}…`;url=(await call("photo",{image:d._photo})).url}
+      out.push({name:d.querySelector(".iName").value,category:d.querySelector(".iGrp").value,code:d.querySelector(".iCode").value,cost:d.querySelector(".iCost").value,sale_price:d.querySelector(".iSell").value,image_url:url})}
+    btn.textContent="Saving…";
+    const r=await call("items_create",{rows:out});
+    const failed=new Set((r.failed||[]).map(f=>f.replace(/ \(code .*\)$/,"")));
+    rows.forEach(d=>{if(!failed.has(d.querySelector(".iName").value.trim()))d.remove()});
+    if(!$("irows").children.length)addIRow();iCount();await load();
+    if(r.failed?.length){$("iMsg").textContent=`${r.added} saved. Not saved: ${r.failed.join(", ")}. Change the code and save again.`}
+    else{tab("stock");$("show").value="empty";drawList();toast(`${r.added} item${r.added===1?"":"s"} added with 0 in stock`)}
+  }catch(x){$("iMsg").textContent=x.message}
+  finally{btn.disabled=false;btn.textContent="Save items"}
 });
 
 /* paste list */
