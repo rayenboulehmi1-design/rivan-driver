@@ -496,6 +496,14 @@ function oilView(q){
   <td><button class="btn" data-stk="${esc(p.id)}">Correct</button></td></tr>`}).join("")}</tbody></table></div>
   <p class="sub">"Can still fill" uses the grams per bottle from your last batch of that perfume. If a number is wrong (spills, testers), tap Correct and type what you really have.</p>`;
 }
+function moneyIn(){
+  const qd=o=>o.driver_at?new Date(o.driver_at).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"}):"";
+  const got=D.orders.filter(o=>qd(o)===D.today&&["delivered","partial"].includes(o.driver_result)&&Number(o.total)>0).sort((a,b)=>b.driver_at.localeCompare(a.driver_at));
+  const real=got.filter(o=>!o.is_test),cash=real.filter(o=>o.pay_method==="cash").reduce((a,o)=>a+Number(o.total),0),trf=real.filter(o=>o.pay_method==="transfer").reduce((a,o)=>a+Number(o.total),0);
+  const back=D.orders.filter(o=>qd(o)===D.today&&o.kind==="pickup"&&o.driver_result==="delivered"&&!o.is_test).reduce((a,o)=>a+Number(o.give_back||0),0);
+  return `<div class="card" style="margin:12px 0"><div class="row"><h3 class="grow" style="margin:0">💵 Money in today</h3><b class="num" style="font-size:22px">${qar(cash+trf)}</b></div>
+  <div class="sub" style="margin:4px 0 8px">Cash with drivers <b>${qar(cash-back)}</b>${back?` (after ${qar(back)} given back)`:""} · Transfers <b>${qar(trf)}</b> · updates by itself as drivers mark orders</div>
+  ${got.length?`<div class="list">${got.slice(0,12).map(o=>{const c=cust(o.customer_id)||{};return `<div class="ti-row"><div class="grow"><b>${hm(o.driver_at)}</b> · #${o.id} ${o.is_test?`<span class="pill r" style="background:#fde2e2;color:#b42318;font-weight:700">TEST</span>`:""}<div class="sub">${esc(who(c))}${o.driver_id?" · 🚚 "+esc(dName(o.driver_id)):""} · ${o.pay_method==="cash"?"💵 Cash":"🏦 Transfer"}${o.pay_method==="transfer"?` · <button type="button" class="linkbtn" data-proof="${o.id}">See transfer</button>`:""}</div></div><b class="num">+${qar(o.total)}</b></div>`}).join("")}</div>`:`<div class="empty" style="padding:10px">Nothing collected yet today.</div>`}</div>`}
 function moneyList(k){const m=money||D.money;const ex=c=>(m.expenses||[]).filter(e=>c.includes(e.category));
   const T={sales:"Sales",refunds:"Refunds",lost:"Cancelled & didn't pick up",cogs:"Bottles sold (cost)",delivery:"Delivery & tips",free:"Free bottles",ads:"Ads",other:"Other costs",stock:"Stock bought"}[k];
   const row=(l,sub,r)=>`<div class="ti-row"><div class="grow"><b>${l}</b>${sub?`<div class="sub">${sub}</div>`:""}</div><b class="num">${r}</b></div>`;
@@ -512,6 +520,7 @@ function vMoney(){
   const m=money||D.money,profit=profitOf(m);
   return `<div class="pagehead"><h2 class="sec">Money</h2><input type="month" id="mon" value="${esc(m.month)}"></div>
   <div class="hero"><span>Profit</span><b class="${profit<0?"danger":""}">${qar(profit)}</b><small>from ${qar(m.sales)} sales · ${m.orders} orders</small></div>
+  ${m.month===D.money.month?moneyIn():""}
   <div class="qgrid three">${qa("delivery","truck","Today's delivery","main")}${qa("expense","plus","Expense")}${qa("scanBill","scan","Scan bill")}</div>
   <div class="fig tap"><button type="button" data-mlist="sales"><b>${qar(m.sales)}</b><span>sales · ${m.orders} orders · ${m.bottles} bottles</span><i class="figgo">View list ›</i></button><button type="button" data-mlist="refunds"><b>${qar(m.refunds||0)}</b><span>refunds · ${m.returns||0} returns</span><i class="figgo">View list ›</i></button><button type="button" data-mlist="lost"><b>${m.cancelled||0} · ${m.no_show||0}</b><span>cancelled · didn't pick up</span><i class="figgo">View list ›</i></button><button type="button" data-mlist="cogs"><b>${qar(m.cogs-(m.cogs_back||0))}</b><span>bottles sold (oil + bottle)</span><i class="figgo">View list ›</i></button><button type="button" data-mlist="delivery"><b>${qar(m.delivery+m.tips)}</b><span>delivery ${qar(m.delivery)} + tips ${qar(m.tips)}</span><i class="figgo">View list ›</i></button><button type="button" data-mlist="free"><b>${m.free_bottles||0}</b><span>free bottles given · cost ${qar(m.free_cost||0)}</span><i class="figgo">View list ›</i></button><button type="button" data-mlist="ads"><b>${qar(m.ads)}</b><span>ads</span><i class="figgo">View list ›</i></button><button type="button" data-mlist="other"><b>${qar(m.other)}</b><span>other costs</span><i class="figgo">View list ›</i></button><button type="button" data-mlist="stock"><b>${qar(m.oil_bought+m.bottles_bought)}</b><span>stock bought (oil ${qar(m.oil_bought)})</span><i class="figgo">View list ›</i></button></div>
   <p class="sub">Profit = sales − refunds − cost of bottles kept by customers − delivery − tips − ads − other. Sealed returns go back to stock, so their cost comes back. Stock you buy counts when the bottle is sold, not when you buy it.</p>
@@ -1168,6 +1177,7 @@ $("#nb").onclick=enablePush;
 // keep the subscription fresh each time the app opens
 (async()=>{try{if(PW&&ROLE!=="viewer"&&window.Notification&&Notification.permission==="granted"&&"serviceWorker" in navigator){const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub)await call({kind:"push_sub",sub:sub.toJSON()})}}catch(e){}})();
 const hdr=$("#top"),setHH=()=>document.documentElement.style.setProperty("--hh",hdr.offsetHeight+"px");setHH();new ResizeObserver(setHH).observe(hdr);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&D&&!busy)load()});
 setInterval(()=>{if(document.visibilityState==="visible"&&!ov.classList.contains("on")&&!busy&&tab!=="settings")load()},20000);
 
 (()=>{if(PW)start();else loginView();
