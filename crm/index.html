@@ -9,7 +9,7 @@
    PICTURE: today's counter at the top (new chats, orders spotted, to deliver, month profit), then the number pad card
    COLOUR+TYPE: catalogue gold ground, deep ink, rouge for alerts, WhatsApp green for send; Outfit + Inter, Plex Arabic for messages
    LAYOUT: sticky tab bar, one column of cards, dialogs rise from the bottom on phones */
-:root{color-scheme:light dark;--bg:light-dark(#faf6ec,#14110a);--card:light-dark(#fff,#201b10);--ink:light-dark(#1f1a10,#f4ecd8);--mute:light-dark(#6f6650,#b5aa8e);--line:light-dark(#e9dfc6,#3a321f);--gold:light-dark(#c9a227,#d9b54a);--band:light-dark(#e3bf3d,#3b2f0c);--bandink:light-dark(#241c05,#f7e8b5);--rouge:light-dark(#a3182f,#ff8a9b);--wa:#1a9d4f;--him:#1aa5c4;--her:#e8379a}
+:root{color-scheme:light dark;--bg:light-dark(#f6f0fa,#14110a);--card:light-dark(#fff,#201b10);--ink:light-dark(#1f1a10,#efe5f6);--mute:light-dark(#6f6650,#b5aa8e);--line:light-dark(#e0d2ea,#3a321f);--gold:light-dark(#c9a227,#8e5bb0);--band:light-dark(#8e5bb0,#3b2f0c);--bandink:light-dark(#241c05,#e6d6f0);--rouge:light-dark(#a3182f,#ff8a9b);--wa:#1a9d4f;--him:#1aa5c4;--her:#e8379a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -411,7 +411,7 @@ function vStock(){
   const al=alerts(),act=D.perfumes.filter(p=>p.active&&(p.code!=null||p.ready_stock||p.oil_stock_g));
   const q=pq.toLowerCase(),rows=act.filter(p=>!q||(pad(p.code)+" "+p.name+" "+(p.brand||"")).toLowerCase().includes(q));
   return `<div class="pagehead"><h2 class="sec">Stock</h2></div>${al.length?`<div class="card" style="border-color:var(--rouge)"><b class="danger">Needs attention</b><ul style="margin:6px 0 0;padding-inline-start:18px">${al.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
-  ${S("opening_stock_done")?"":`<button type="button" data-act="opening" class="card" style="display:block;width:100%;text-align:left;margin-top:12px;border:2px dashed #b8912f;background:#fdf6e3;cursor:pointer;font:inherit"><b>📦 One time: enter the stock you already have</b><div class="sub">Ready bottles, oil, empty bottles and alcohol at your office today. You can do this only once; after that use New supply.</div></button>`}
+  ${S("opening_stock_done")?"":`<button type="button" data-act="opening" class="card" style="display:block;width:100%;text-align:left;margin-top:12px;border:2px dashed #6d3a8c;background:#f5eefa;cursor:pointer;font:inherit"><b>📦 One time: enter the stock you already have</b><div class="sub">Ready bottles, oil, empty bottles and alcohol at your office today. You can do this only once; after that use New supply.</div></button>`}
   <div class="fig tapfig" style="margin-top:12px">
    <button data-act="bottlesForm"><b>${S("bottles_stock")}</b><span>empty bottles & boxes · ${qar(S("bottle_cost"))} each</span><em>+ Add</em></button>
    <button data-act="readyPerf"><b>${act.reduce((s,p)=>s+p.ready_stock,0)}</b><span>ready bottles</span><em>See perfumes</em></button>
@@ -969,7 +969,7 @@ document.addEventListener("click",async e=>{
     try{await apiFn("crm_handover",{order_id:Number(d.hand)});o.handed_at=new Date().toISOString();toast("Marked as handed to the driver");render();load()}catch(e){toast(errMsg(e));t.disabled=false}finally{busy=false}return}
   if(d.updord){const[oid,cid]=d.updord.split("|");try{await apiFn("crm_chat_done",{customer_id:cid,undo:false})}catch(e){}
     const cc=cust(cid);if(cc)cc.chat_done_at=new Date().toISOString();oF="open";tab="orders";render();
-    setTimeout(()=>{const el=document.getElementById("ord-"+oid);if(el){el.scrollIntoView({block:"start",behavior:"smooth"});el.style.outline="3px solid #b8912f";setTimeout(()=>el.style.outline="",2500)}},120);load();return}
+    setTimeout(()=>{const el=document.getElementById("ord-"+oid);if(el){el.scrollIntoView({block:"start",behavior:"smooth"});el.style.outline="3px solid #6d3a8c";setTimeout(()=>el.style.outline="",2500)}},120);load();return}
   if(d.rp&&rp){rp.sel=rp.sel===d.rp?null:d.rp;const st=dlg.scrollTop;drawReady();dlg.scrollTop=st;if(rp.sel){const c=dlg.querySelector(".card[style*=sticky]");c&&c.scrollIntoView({block:"nearest"})}return}
   if(d.mlist){moneyList(d.mlist);return}
   if(d.ofGo){oF=d.ofGo;tab="orders";render();$("#sc").scrollTop=0;return}
@@ -1089,7 +1089,7 @@ setInterval(()=>{if(document.visibilityState==="visible"&&!ov.classList.contains
 </script>
 <style>
 /* REDESIGN: clean cream & gold, plum accent, Rivan Scents logo */
-:root,:root[data-theme]{color-scheme:light;--bg:#faf7f1;--card:#ffffff;--ink:#22192b;--mute:#7a6f7f;--line:#ece4d6;--gold:#b8912f;--gold2:#d9b75a;--goldsoft:#f6eedb;--plum:#5b2a6e;--plumsoft:#f1e9f4;--band:#ffffff;--bandink:#22192b;--rouge:#b3243d;--wa:#1a9d4f;--sh:0 1px 2px rgba(60,40,20,.05),0 6px 18px rgba(60,40,20,.07)}
+:root,:root[data-theme]{color-scheme:light;--bg:#faf7f1;--card:#ffffff;--ink:#22192b;--mute:#7a6f7f;--line:#ece4d6;--gold:#6d3a8c;--gold2:#d9b75a;--goldsoft:#f6eedb;--plum:#5b2a6e;--plumsoft:#f1e9f4;--band:#ffffff;--bandink:#22192b;--rouge:#b3243d;--wa:#1a9d4f;--sh:0 1px 2px rgba(60,40,20,.05),0 6px 18px rgba(60,40,20,.07)}
 body{font-size:16px;background:var(--bg)}
 h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;letter-spacing:-.01em}
 .top{background:rgba(255,255,255,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);box-shadow:0 2px 12px rgba(60,40,20,.05);padding-bottom:10px}
@@ -1137,7 +1137,7 @@ h2.sec{font-size:22px;margin:22px 0 12px}
 .tile{padding:16px 16px 12px;margin-bottom:14px}
 .tile h2{font-size:19px}
 .tile h2 small{font-size:13px;font-weight:600;color:var(--gold)}
-.tile.y{background:linear-gradient(180deg,#fffaf0,#fff);border-color:#ecdcb4}
+.tile.y{background:linear-gradient(180deg,#faf5fd,#fff);border-color:#dfcdea}
 .tile.r{background:linear-gradient(180deg,#fff5f6,#fff);border-color:#f0cdd3}
 .tile.r h2{color:var(--rouge)}
 .ti-row{padding:12px 0}
@@ -1153,7 +1153,7 @@ h2.sec{font-size:22px;margin:22px 0 12px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px 6px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
 .chip{flex:none;border-color:var(--line);background:#fff;font-weight:600;font-size:14px;min-height:40px;padding:8px 14px}
 .chip[aria-pressed=true]{background:var(--plum);border-color:var(--plum);color:#fff}
-.pill{background:var(--goldsoft);color:#7d6020;padding:3px 10px}
+.pill{background:var(--goldsoft);color:#5b2a6e;padding:3px 10px}
 .pill.g{background:#e6f5ec;color:#167a40}.pill.r{background:#fbe8eb;color:var(--rouge)}
 .unread{background:var(--plum)}
 .nm{font-size:17px}
@@ -1190,7 +1190,7 @@ table{background:#fff;border-radius:14px}
 .pb{border-radius:12px;background:#fff}.pb.on{background:var(--plum);border-color:var(--plum);color:#fff}.pb.on small{color:#fff}
 .pb.sug{border-color:var(--gold);background:var(--goldsoft)}
 .si{border-radius:12px;background:#fff}
-.step button{background:var(--goldsoft);border-color:#ecdcb4;color:var(--ink)}
+.step button{background:var(--goldsoft);border-color:#dfcdea;color:var(--ink)}
 .toast{background:var(--plum);border-radius:12px}
 .tot{color:var(--plum)}
 .linkbtn{color:var(--plum)}
@@ -1198,9 +1198,13 @@ table{background:#fff;border-radius:14px}
 .pill.p{background:var(--plumsoft);color:var(--plum)}
 .recv span{color:var(--mute);font-size:14px;white-space:nowrap}
 .fig.tap button{all:unset;box-sizing:border-box;cursor:pointer;display:block;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh);padding:10px 12px}
-.fig.tap button:active{transform:scale(.98)}.fig.tap button:focus-visible{outline:2px solid var(--gold,#b8912f)}
-.fig.tap span{display:block}.figgo{display:block;font-style:normal;font-size:12px;color:#b8912f;margin-top:4px;font-weight:600}
+.fig.tap button:active{transform:scale(.98)}.fig.tap button:focus-visible{outline:2px solid var(--gold,#6d3a8c)}
+.fig.tap span{display:block}.figgo{display:block;font-style:normal;font-size:12px;color:#6d3a8c;margin-top:4px;font-weight:600}
 .qa.locked{background:#ecebe8!important;color:#8f8b84!important;border-color:#dedad3!important;box-shadow:none!important}.qa.locked .qi{background:#e2dfd9!important;color:#a29e97!important;filter:grayscale(1)}
+/* PURPLE THEME */
+:root,:root[data-theme]{--bg:#f7f3fa;--line:#e8def0;--gold:#6d3a8c;--gold2:#9a6bb8;--goldsoft:#efe5f6;--plum:#4a1f5e;--plumsoft:#efe5f6;--sh:0 1px 2px rgba(60,20,80,.06),0 6px 18px rgba(60,20,80,.08)}
+body{background:var(--bg)}
+.top{box-shadow:0 2px 12px rgba(60,20,80,.06)}
 body.vo [data-hand],body.vo [data-act=newOrderPick],body.vo [data-act=newCust],body.vo [data-act=batch],body.vo [data-act=opening],body.vo .asg,body.vo a.wa,body.vo [data-mark],body.vo #accBox,body.vo #resetBox,body.vo #drvBox form,body.vo .more-acts{display:none!important}
 #lo{margin-inline-start:6px}
 </style></body></html>
