@@ -180,7 +180,7 @@ function card(o){
   const isOpen=open===o.id, mode=isOpen?form.mode:null, loc=o.location||"";
   const locLink=/^https?:\/\//.test(loc)?loc:(loc?"https://maps.google.com/?q="+encodeURIComponent(loc):"");
   return `<div class="card ${o._new?"new":""}" id="o${o.id}">
-  <div class="hd"><div class="grow">${o.route_seq!=null&&!o.done?`<span class="pill p">${esc(t("stop"))} ${o.route_seq}</span> `:""}<b>${esc(t("order"))} <bdi dir="ltr">#${o.id}</bdi></b> <span class="pill ${o.taken?"p":""}">${esc(o.taken?t("onway"):t("confirmed"))}</span>
+  <div class="hd"><div class="grow">${o.route_seq!=null&&!o.done?`<span class="pill p">${esc(t("stop"))} ${o.route_seq}</span> `:""}<b>${esc(t("order"))} <bdi dir="ltr">#${o.id}</bdi></b> ${o.is_test?`<span class="pill" style="background:#fde2e2;color:#b42318;font-weight:700">TEST</span> `:""}<span class="pill ${o.taken?"p":""}">${esc(o.taken?t("onway"):t("confirmed"))}</span>
     <div class="sub"><bdi class="ph" dir="ltr">${esc(phoneFmt(o.phone))}</bdi>${o.area?" · "+esc(o.area):""}</div></div>
     <div style="text-align:end"><div class="sub">${esc(t("collect"))}</div><div class="amt">${esc(qar(mode==="partial"?partTotal(o):o.total))}</div></div></div>
   ${itemsHtml(o,mode==="partial")}
