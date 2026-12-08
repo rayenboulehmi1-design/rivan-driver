@@ -86,6 +86,7 @@ details summary{cursor:pointer;color:var(--mute);font-weight:600;padding:6px 0}
   <img src="icon-192.png" alt="">
   <div class="grow"><h1>Rivan Scents</h1><div class="sub" id="st"></div></div>
   <button class="ib" id="lang" type="button">عربي</button>
+  <button class="ib" id="nb" type="button" aria-label="Notifications">🔔</button>
   <button class="ib" id="rf" type="button" aria-label="Refresh">↻</button>
 </header>
 <div class="banner" id="banner" role="status"></div>
@@ -103,7 +104,7 @@ const T = {
     doneList:"Finished today",newOrder:"New order",location:"Location",note:"Note",logout:"Log out",updated:"Updated",install:"Add this app to your home screen: on iPhone tap Share then 'Add to Home Screen'; on Android tap the menu then 'Install app'.",
     needPay:"Choose cash or transfer",needProof:"Upload the transfer picture first",order:"Order",items:"bottles",
     heading:"▶ Heading here",headingNow:"Heading here since",pickFirst:"Choose which order you are going to first",answered:"✓ Answered",noAnswer:"✗ No answer",didAnswer:"Did the customer answer?",
-    arrived:"📍 I arrived",ev_call:"Called",ev_whatsapp:"WhatsApp",ev_answered:"Answered",ev_no_answer:"No answer",ev_arrived:"Arrived",ev_heading:"Heading",next:"Next",route:"My route",routeHelp:"Put your orders in the order you will deliver them: first at the top.",saveRoute:"Save my route",changeRoute:"Change",stop:"Stop",routeFirst:"Save your route first",accept:"✅ Order accepted",locNew:"🔄 New location sent",locToast:"New location for order",ev_location:"New location",accepted:"✅ Accepted at",handed:"Handed to you at",ev_accepted:"Accepted",ev_handed:"Handed over"},
+    arrived:"📍 I arrived",ev_call:"Called",ev_whatsapp:"WhatsApp",ev_answered:"Answered",ev_no_answer:"No answer",ev_arrived:"Arrived",ev_heading:"Heading",next:"Next",route:"My route",routeHelp:"Put your orders in the order you will deliver them: first at the top.",saveRoute:"Save my route",changeRoute:"Change",stop:"Stop",routeFirst:"Save your route first",accept:"✅ Order accepted",nOn:"🔔 Notifications on for this phone",nBlocked:"Notifications are blocked. Allow them for this app in your phone settings.",nIos:"On iPhone: tap Share, then Add to Home Screen, open the app from the home screen and tap 🔔 again.",nNo:"This phone's browser can't receive notifications. Use Chrome or Safari.",locNew:"🔄 New location sent",locToast:"New location for order",ev_location:"New location",accepted:"✅ Accepted at",handed:"Handed to you at",ev_accepted:"Accepted",ev_handed:"Handed over"},
   ar:{title:"المندوب",pin:"أدخل الرقم السري (4 أرقام)",open:"دخول",wrong:"الرقم السري غير صحيح",today:"توصيلات اليوم",todo:"للتوصيل",done:"تم اليوم",cash:"ر.ق المحصّلة",
     noOrders:"لا توجد طلبات للتوصيل الآن. الطلبات الجديدة تظهر هنا تلقائياً.",taken:"استلمت الطلب",onway:"في الطريق",confirmed:"بانتظار الاستلام",
     delivered:"تم التوصيل",partial:"اشترى جزء",noshow:"لم يستلم",tomorrow:"بكرة",call:"اتصال",wa:"واتساب",collect:"المبلغ",area:"منطقة التوصيل",
@@ -112,7 +113,7 @@ const T = {
     doneList:"المنتهية اليوم",newOrder:"طلب جديد",location:"الموقع",note:"ملاحظة",logout:"خروج",updated:"آخر تحديث",install:"أضف التطبيق للشاشة الرئيسية: في الآيفون اضغط مشاركة ثم 'إضافة إلى الشاشة الرئيسية'، وفي الأندرويد من القائمة اختر 'تثبيت التطبيق'.",
     needPay:"اختر كاش أو تحويل",needProof:"ارفع صورة التحويل أولاً",order:"طلب",items:"عبوات",
     heading:"▶ متجه لهذا الطلب",headingNow:"متجه لهذا الطلب منذ",pickFirst:"اختر الطلب الذي ستذهب إليه أولاً",answered:"✓ رد",noAnswer:"✗ لم يرد",didAnswer:"هل رد العميل؟",
-    arrived:"📍 وصلت",ev_call:"اتصال",ev_whatsapp:"واتساب",ev_answered:"رد",ev_no_answer:"لم يرد",ev_arrived:"وصل",ev_heading:"متجه",next:"التالي",route:"مساري",routeHelp:"رتّب الطلبات حسب ترتيب التوصيل: الأول في الأعلى.",saveRoute:"حفظ المسار",changeRoute:"تغيير",stop:"محطة",routeFirst:"احفظ مسارك أولاً",accept:"✅ تم قبول الطلب",locNew:"🔄 العميل أرسل موقعاً جديداً",locToast:"موقع جديد للطلب",ev_location:"موقع جديد",accepted:"✅ تم القبول الساعة",handed:"تم تسليمه لك الساعة",ev_accepted:"تم القبول",ev_handed:"تم التسليم"}
+    arrived:"📍 وصلت",ev_call:"اتصال",ev_whatsapp:"واتساب",ev_answered:"رد",ev_no_answer:"لم يرد",ev_arrived:"وصل",ev_heading:"متجه",next:"التالي",route:"مساري",routeHelp:"رتّب الطلبات حسب ترتيب التوصيل: الأول في الأعلى.",saveRoute:"حفظ المسار",changeRoute:"تغيير",stop:"محطة",routeFirst:"احفظ مسارك أولاً",accept:"✅ تم قبول الطلب",nOn:"🔔 تم تشغيل الإشعارات على هذا الهاتف",nBlocked:"الإشعارات مقفلة. اسمح بها لهذا التطبيق من إعدادات الهاتف.",nIos:"في الآيفون: اضغط مشاركة ثم إضافة إلى الشاشة الرئيسية، افتح التطبيق من الشاشة الرئيسية واضغط 🔔 مرة أخرى.",nNo:"متصفح هذا الهاتف لا يدعم الإشعارات. استخدم Chrome أو Safari.",locNew:"🔄 العميل أرسل موقعاً جديداً",locToast:"موقع جديد للطلب",ev_location:"موقع جديد",accepted:"✅ تم القبول الساعة",handed:"تم تسليمه لك الساعة",ev_accepted:"تم القبول",ev_handed:"تم التسليم"}
 };
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 let activeId=null,ask=null;
@@ -220,7 +221,7 @@ async function load(quiet){
     const fresh=seen?j.orders.filter(o=>!o.done&&!seen.has(o.id)):[];
     seen=new Set([...(seen||[]),...ids]);
     j.orders.forEach(o=>{if(fresh.some(f=>f.id===o.id))o._new=true});
-    const prevLoc=new Map((orders||[]).map(o=>[o.id,o.location]));(j.orders||[]).forEach(o=>{if(prevLoc.has(o.id)&&o.location&&prevLoc.get(o.id)!==o.location&&!o.done){toast(t("locToast")+" #"+o.id);try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}});
+    const prevLoc=new Map((orders||[]).map(o=>[o.id,o.location]));(j.orders||[]).forEach(o=>{if(prevLoc.has(o.id)&&o.location&&prevLoc.get(o.id)!==o.location&&!o.done){toast(t("locToast")+" #"+o.id);chime();}});
     orders=j.orders;if(j.driver){const h=document.querySelector("#top h1");if(h)h.textContent="Rivan Scents · "+j.driver}
     if(open&&!orders.some(o=>o.id===open&&!o.done)){open=null;form={}}
     if(document.activeElement&&document.activeElement.id==="area"&&open)return; // don't wipe what he is typing
@@ -231,14 +232,27 @@ async function load(quiet){
     else if(!quiet)toast(e.message);
   }
 }
+const VAPID="BJypsSl7C_TojZnSH0_Z72QeY_qfDDqEu0aJa2fNHhUlo5cjew3VRoT4A-xqeqXfg0Ur3AOvnyy3HpZMJVgcs3Y";
+let actx=null;function chime(){try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume();const t0=actx.currentTime;[[880,0],[1320,.14]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.25,t0+d+.02);g.gain.exponentialRampToValueAtTime(.001,t0+d+.45);o.connect(g).connect(actx.destination);o.start(t0+d);o.stop(t0+d+.5)})}catch(e){}}
+document.addEventListener("pointerdown",()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}},{once:true});
+const b64u=x=>{const p="=".repeat((4-x.length%4)%4),b=atob((x+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent),isStandalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+function markBell(){const b=$("#nb");if(b)b.style.opacity=("Notification" in window&&Notification.permission==="granted")?"1":".55"}
+async function enablePush(){
+  if(isIOS&&!isStandalone){toast(t("nIos"));return}
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){toast(t("nNo"));return}
+  try{const p=await Notification.requestPermission();if(p!=="granted"){toast(t("nBlocked"));markBell();return}
+    const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+    await api({do:"push_sub",sub:sub.toJSON()});chime();toast(t("nOn"));markBell()}catch(e){toast(e.message)}}
+async function refreshSub(){try{if(pin&&"Notification" in window&&Notification.permission==="granted"&&"serviceWorker" in navigator){const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub)await api({do:"push_sub",sub:sub.toJSON()})}}catch(e){}}
 function alertNew(list){
   const b=$("#banner");b.textContent="🔔 "+t("newOrder")+": "+list.map(o=>"#"+o.id+(o.area?" ("+o.area+")":"")).join(", ");
   b.classList.add("on");setTimeout(()=>b.classList.remove("on"),6000);
-  try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
-  try{const c=new (window.AudioContext||window.webkitAudioContext)();const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.15;o.start();o.stop(c.currentTime+.35)}catch(e){}
+  chime();
   try{if("Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification("Rivan Scents",{body:b.textContent,icon:"icon-192.png",tag:"neworder"}))}catch(e){}
 }
-function start(){applyLang();render();load();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)load(true)},20000);
+function start(){applyLang();render();load();markBell();refreshSub();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)load(true)},20000);
   try{if("Notification" in window&&Notification.permission==="default")document.addEventListener("click",()=>Notification.requestPermission().catch(()=>{}),{once:true})}catch(e){}}
 
 async function shrink(file){
@@ -263,6 +277,7 @@ document.addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.id==="lang"||b.id==="lang2"){lang=lang==="ar"?"en":"ar";store.set("rd_lang",lang);applyLang();pin?render():loginView();return}
   if(b.id==="rf"){load();return}
+  if(b.id==="nb"){enablePush();return}
   if(b.dataset.pay){form.pay=b.dataset.pay;render();return}
   if(b.dataset.q){const[id,n]=b.dataset.q.split("|");const o=orders.find(x=>x.id===open);const it=o.items.find(i=>String(i.id)===id);form.lines=form.lines||{};const cur=form.lines[id]??it.qty;form.lines[id]=Math.min(Math.max(cur+Number(n),0),it.qty);render();return}
   const a=b.dataset.a,id=Number(b.dataset.id);
