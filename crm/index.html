@@ -466,7 +466,7 @@ function vStock(){
    <button data-act="bottlesForm"><b>${S("bottles_stock")}</b><span>empty bottles & boxes · ${qar(S("bottle_cost"))} each</span><em>+ Add</em></button>
    <button data-act="readyPerf"><b>${act.reduce((s,p)=>s+p.ready_stock,0)}</b><span>ready bottles</span><em>See perfumes</em></button>
    <button data-act="${fillTotal()?"fillForm":"readyPerf"}" style="grid-column:1/-1;border:2px solid var(--gold)"><b>${PB} ${fillTotal()}</b><span>ready to fill · ${(mixTotal()/1000).toLocaleString("en",{maximumFractionDigits:2})} L mixed (${BML()} ml = 1 bottle)</span><em>${fillTotal()?"Fill bottles":"See perfumes"}</em></button>
-   <button data-sv="oil"><b>${(Math.round(act.reduce((s,p)=>s+Number(p.oil_stock_g),0))/1000).toLocaleString("en",{maximumFractionDigits:2})} kg</b><span>oil left</span><em>See oil</em></button>
+   <button data-act="oilPerf"><b>${(Math.round(act.reduce((s,p)=>s+Number(p.oil_stock_g),0))/1000).toLocaleString("en",{maximumFractionDigits:2})} kg</b><span>oil left · ${D.perfumes.filter(p=>p.active&&Number(p.oil_stock_g)>0).length} oils</span><em>See oils</em></button>
    <button data-act="alcForm"><b>${(S("alcohol_stock_ml")/1000).toLocaleString("en",{maximumFractionDigits:2})} L</b><span>alcohol left · ${qar(S("alcohol_cost_per_l"))}/L</span><em>Update</em></button></div>
   <div class="qgrid five">${rawMissing().length?qa("batch","flask","🔒 Production","locked"):qa("batch","flask","Production","main")}${readyTotal()?qa("readyPerf","box","Ready perfumes"):qa("readyPerf","box","🔒 Ready perfumes","locked")}${qa("newSupply","plus","New supply")}</div>
   ${stockView?`<div class="row" style="margin:14px 0 8px"><h2 class="sec grow" style="margin:0">${({ready:"All perfumes",oil:"Raw materials",journal:"Journal"})[stockView]}</h2><button class="btn" data-sv="">✕ Hide</button></div>
@@ -519,7 +519,7 @@ function drawOpening(){
     <input data-opm="${esc(p.id)}" inputmode="decimal" value="${esc(val(p.id,"m"))}" placeholder="0" aria-label="Mixed ml ${esc(p.name)}" style="padding:8px;width:100%;box-sizing:border-box">`).join("")}</div>${list.length?"":`<div class="empty">No match.</div>`}
   <label class="f" style="margin-top:14px"><span class="sub">Your admin password</span><input id="opadm" type="password" autocomplete="current-password"></label>
   <div class="acts"><button class="btn pri" data-act="saveOpening">Save starting stock</button></div>`}
-function drawReady(){
+function drawReady(){if(rp&&rp.mode==="oil")return drawOil();
   const ps=D.perfumes.filter(p=>p.active&&p.code!=null).sort((a,b)=>(a.code??999)-(b.code??999));
   const av=p=>Math.max(p.ready_stock-(p.reserved||0),0),n=ps.filter(p=>av(p)>0).length,lt=Math.max(Number(rp.lt)||0,1);
   const FL={all:()=>true,in:p=>av(p)>0,empty:p=>av(p)===0,low:p=>av(p)<lt,fill:p=>toFill(p)>0};
@@ -542,6 +542,32 @@ function drawReady(){
     <div><b>${Math.round(g).toLocaleString("en")} g</b><span>oil left${sel.oil_g_per_bottle?` · ≈ ${Math.max(Math.floor(g/sel.oil_g_per_bottle),0)} more bottles`:""}</span></div>
     <div><b>${(S("alcohol_stock_ml")/1000).toLocaleString("en",{maximumFractionDigits:2})} L</b><span>alcohol left (total)</span></div>
     ${Number(sel.mix_ml)>0?`<div><b>${PB} ${toFill(sel)}</b><span>ready to fill (${Math.round(sel.mix_ml)} ml mixed${sel.mix_at?", since "+nice(sel.mix_at):""})</span></div>`:""}</div></div>`:""}`;
+}
+function drawOil(){
+  const ps=D.perfumes.filter(p=>p.active&&p.code!=null).sort((a,b)=>(a.code??999)-(b.code??999));
+  const g=p=>Math.max(Math.round(Number(p.oil_stock_g)||0),0),bt=p=>p.oil_g_per_bottle?Math.floor(g(p)/p.oil_g_per_bottle):null,lt=Math.max(Number(rp.lt)||0,1);
+  const FL={all:()=>true,in:p=>g(p)>0,empty:p=>g(p)===0,low:p=>g(p)<lt,bot:p=>(bt(p)||0)>=1};
+  const q=rp.q.toLowerCase(),list=ps.filter(p=>!q||(pad(p.code)+" "+p.name+" "+(p.brand||"")).toLowerCase().includes(q)).filter(FL[rp.f]||FL.all);
+  const cnt=k=>ps.filter(FL[k]).length,n=cnt("in"),tot=ps.reduce((a,p)=>a+g(p),0);
+  const sel=rp.sel&&ps.find(p=>p.id===rp.sel);
+  const fmtG=x=>x>=1000?(x/1000).toLocaleString("en",{maximumFractionDigits:1})+"kg":x+"g";
+  const tile=p=>{const on=g(p)>0,b=bt(p);return `<button type="button" data-rp="${esc(p.id)}" aria-pressed="${rp.sel===p.id}" style="position:relative;text-align:left;border-radius:14px;padding:10px 10px 8px;border:2px solid ${rp.sel===p.id?"#5b2a6e":on?"#e6c65a":"#d9d6d0"};background:${on?"#fdf3c4":"#ecebe8"};color:${on?"#2a2118":"#9a968f"};font:inherit;cursor:pointer;min-height:64px">
+    ${on?`<span style="position:absolute;top:-8px;right:-8px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#d92d20;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.25)">${fmtG(g(p))}</span>`:`<span style="position:absolute;top:6px;right:8px;font-size:13px">🔒</span>`}
+    ${on&&b?`<span style="position:absolute;bottom:-8px;right:-8px;min-width:24px;height:22px;padding:0 6px;border-radius:11px;background:#6d3a8c;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.25)">≈${b} ${PB}</span>`:""}
+    <b style="display:block;font-size:13px">${pad(p.code)}</b><span style="font-size:13px;line-height:1.2;display:block">${esc(p.name)}</span></button>`};
+  dlg.innerHTML=`<div class="row"><h2 class="grow">🛢 Available oils</h2><button class="btn" data-act="close">Close</button></div>
+  <p class="sub" style="margin:0 0 8px">${n} oils in stock · ${fmtG(tot)} in total. The red number is oil left. ${PB} purple = about how many bottles that oil still makes. Grey 🔒 = no oil.</p>
+  <input id="rpq" type="search" placeholder="Search number or name" value="${esc(rp.q)}" style="margin-bottom:8px">
+  <div class="chips" style="margin:0 0 8px;flex-wrap:wrap">${[["all","All"],["in","In stock"],["empty","Empty (0)"],["low","Less than"],["bot","Enough for a bottle"]].map(([k,l])=>`<button type="button" class="chip" data-rpf="${k}" aria-pressed="${rp.f===k}">${l}${k==="low"?"":` · ${cnt(k)}`}</button>`).join("")}</div>
+  ${rp.f==="low"?`<div class="row" style="gap:8px;margin:0 0 10px;align-items:center"><span>Less than</span><input id="rplt" inputmode="numeric" value="${esc(rp.lt)}" style="width:90px;padding:8px;text-align:center"><span>g · <b>${cnt("low")}</b> oils</span></div>`:""}
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px 10px;padding-top:6px">${list.map(tile).join("")||`<div class="empty">No match.</div>`}</div>
+  ${sel?`<div class="card" style="position:sticky;bottom:0;margin-top:14px;border:2px solid #5b2a6e;box-shadow:0 -4px 16px rgba(0,0,0,.08)"><div class="row"><h3 class="grow" style="margin:0">${pad(sel.code)} ${esc(sel.name)}</h3>${g(sel)>0?`<span class="pill g">Oil available</span>`:`<span class="pill" style="background:#ecebe8;color:#6b6760">🔒 No oil</span>`}</div>
+    <div class="mini" style="margin-top:10px"><div><b>${g(sel).toLocaleString("en")} g</b><span>oil left${sel.oil_cost_per_g?` · ${qar(sel.oil_cost_per_g)}/g`:""}</span></div>
+    <div><b>${bt(sel)!=null?"≈ "+bt(sel):"—"}</b><span>${sel.oil_g_per_bottle?`bottles it can make (${sel.oil_g_per_bottle} g per bottle)`:"set grams per bottle in Stock → Edit"}</span></div>
+    <div><b>${sel.ready_stock}</b><span>ready bottles</span></div>
+    ${Number(sel.mix_ml)>0?`<div><b>${PB} ${toFill(sel)}</b><span>ready to fill (${Math.round(sel.mix_ml)} ml mixed)</span></div>`:""}
+    <div><b>${(S("alcohol_stock_ml")/1000).toLocaleString("en",{maximumFractionDigits:2})} L</b><span>alcohol left (total)</span></div></div>
+    <div class="row" style="margin-top:10px"><button class="btn" data-act="newSupply">+ Add oil (New supply)</button></div></div>`:""}`;
 }
 function oilView(q){
   const all=D.perfumes.filter(p=>Number(p.oil_stock_g)!==0),list=all.filter(p=>!q||(pad(p.code)+" "+p.name+" "+(p.brand||"")).toLowerCase().includes(q)).sort((a,b)=>b.oil_stock_g-a.oil_stock_g);
@@ -1166,6 +1192,7 @@ document.addEventListener("click",async e=>{
       if(!items.length&&op.bottles===""&&op.alc==="")return toast("Enter at least one number");
       if(t.dataset.arm!=="1"){t.dataset.arm="1";t.textContent="Tap again to save. This can only be done once";return}
       try{busy=true;const r=await apiFn("crm_opening_stock",{admin:adm,items,bottles:op.bottles,alcohol_ml:op.alc===""?"":String(Math.round(Number(op.alc)*1000)),ready_cost:op.rcost,oil_cost_per_g:op.ocost,mix_cost_per_ml:op.mcost||""});close();op=null;try{localStorage.removeItem("rc_opening")}catch(e){}toast(`Starting stock saved: ${r.ready} ready bottles`);await load()}catch(er){toast(errMsg(er));t.dataset.arm="";t.textContent="Save starting stock"}finally{busy=false}break}
+    case"oilPerf":rp={mode:"oil",sel:null,q:"",f:"all",lt:"100"};drawReady();ov.classList.add("on");break;
     case"readyPerf":if(!readyTotal()&&!fillTotal()){const m=rawMissing();open_(`<h2>🔒 No ready perfumes yet</h2><p>Ready perfumes come from Production.${m.length?` Production is locked until you log: <b>${m.join(", ")}</b>.`:" Tap Production to fill bottles."}</p><div class="acts"><button class="btn" data-act="close">Close</button>${m.length?`<button class="btn pri" data-act="newSupply">New supply</button>`:`<button class="btn pri" data-act="batch">Production</button>`}</div>`);break}rp={sel:null,q:"",f:"all",lt:"5"};drawReady();ov.classList.add("on");break;
     case"buyOil":oilBuyForm();break;
     case"buyBottles":expenseForm("bottles");break;
