@@ -486,11 +486,11 @@ function prodChooser(){const bot=Number(S("bottles_stock")),oilOK=oilTotal()>0,a
   ${opt("batchDirect","⚡","Mix and fill now","Oil + alcohol + bottles in one go, straight to ready bottles.",oilOK&&alcOK&&bot>0,"Needs oil, alcohol and empty bottles logged")}`)}
 function keepMix(){if(!mx)return;dlg.querySelectorAll("[data-mxa],[data-mxb]").forEach(i=>{const id=i.dataset.mxa||i.dataset.mxb;mx.vals[id]=mx.vals[id]||{a:"",b:""};mx.vals[id][i.dataset.mxa?"a":"b"]=i.value.trim()})}
 function drawMix(){const fill=mx.mode==="fill",bml=S("bottle_ml")||50,q=mx.q.toLowerCase();
-  const ps=D.perfumes.filter(p=>p.active&&p.code!=null&&(fill?Number(p.mix_ml)>0:Number(p.oil_stock_g)>0)).sort((a,b)=>a.code-b.code).filter(p=>!q||(pad(p.code)+" "+p.name).toLowerCase().includes(q));
+  const ps=D.perfumes.filter(p=>p.active&&p.code!=null&&(fill?Number(p.mix_ml)>0:Number(p.oil_stock_g)>0)).sort((a,b)=>a.code-b.code).filter(p=>!q||(pad(p.code)+" "+p.name).toLowerCase().includes(q)).filter(p=>!mx.only||p.id===mx.only);
   const v=(id,k)=>(mx.vals[id]||{})[k]??"",days=d=>d?Math.max(Math.round((new Date(D.today)-new Date(d))/864e5),0):null;
   dlg.innerHTML=`<div class="row"><h2 class="grow">${fill?PB+" Fill bottles from a mix":"🧪 Mix only"}</h2><button class="btn" data-act="close">Close</button></div>
   <p class="sub" style="margin:0 0 8px">${fill?`Empty bottles left: <b>${S("bottles_stock")}</b>. Mix used is worked out at ${bml} ml a bottle; type another amount if it was different.`:`Alcohol left: <b>${(S("alcohol_stock_ml")/1000).toLocaleString("en",{maximumFractionDigits:2})} L</b>. The oil and alcohol come off your stock now; the mix waits for filling.`}</p>
-  <input id="mxq" type="search" placeholder="Search number or name" value="${esc(mx.q)}" style="margin-bottom:8px">
+  ${mx.only?`<div class="row" style="margin:0 0 8px"><span class="pill p grow" style="text-align:start">🧪 Mixing one oil now. Type the oil (g) you pour and the alcohol (ml) you add.</span><button class="linkbtn" data-act="mixAll">Mix other oils too</button></div>`:`<input id="mxq" type="search" placeholder="Search number or name" value="${esc(mx.q)}" style="margin-bottom:8px">`}
   <div style="display:grid;grid-template-columns:minmax(0,1fr) 76px 84px;gap:6px 8px;align-items:center"><span class="sub" style="font-size:12px">Perfume</span><span class="sub" style="font-size:12px">${fill?"Bottles":"Oil (g)"}</span><span class="sub" style="font-size:12px">${fill?"Mix used (ml)":"Alcohol (ml)"}</span>
   ${ps.map(p=>`<div style="min-width:0;border-top:1px solid var(--line);padding-top:6px"><b>${pad(p.code)}</b> ${esc(p.name)}<div class="sub" style="font-size:12px">${fill?`${PB} ${toFill(p)} to fill · ${Math.round(p.mix_ml)} ml${p.mix_at?` · ${days(p.mix_at)} days resting`:""}`:`${Math.round(p.oil_stock_g)} g oil left`}</div></div>
     <input data-mxa="${esc(p.id)}" inputmode="${fill?"numeric":"decimal"}" value="${esc(v(p.id,"a"))}" placeholder="0" style="padding:8px;width:100%;box-sizing:border-box">
@@ -567,7 +567,7 @@ function drawOil(){
     <div><b>${sel.ready_stock}</b><span>ready bottles</span></div>
     ${Number(sel.mix_ml)>0?`<div><b>${PB} ${toFill(sel)}</b><span>ready to fill (${Math.round(sel.mix_ml)} ml mixed)</span></div>`:""}
     <div><b>${(S("alcohol_stock_ml")/1000).toLocaleString("en",{maximumFractionDigits:2})} L</b><span>alcohol left (total)</span></div></div>
-    <div class="row" style="margin-top:10px"><button class="btn" data-act="newSupply">+ Add oil (New supply)</button></div></div>`:""}`;
+    <div class="row" style="margin-top:10px">${g(sel)>0?(Number(S("alcohol_stock_ml"))>0?`<button class="btn gold" data-mixp="${esc(sel.id)}">🧪 Mix this oil now</button>`:`<button class="btn" disabled title="Log alcohol first">🔒 Mix (no alcohol logged)</button>`):""}<button class="btn" data-act="newSupply">+ Add oil (New supply)</button></div></div>`:""}`;
 }
 function oilView(q){
   const all=D.perfumes.filter(p=>Number(p.oil_stock_g)!==0),list=all.filter(p=>!q||(pad(p.code)+" "+p.name+" "+(p.brand||"")).toLowerCase().includes(q)).sort((a,b)=>b.oil_stock_g-a.oil_stock_g);
@@ -1110,6 +1110,7 @@ document.addEventListener("click",async e=>{
   if(d.chat){chatView(d.chat);return}
   if(d.dchat){dcOpen(d.dchat);return}
   if(d.cashrx){cashRx(d.cashrx);return}
+  if(d.mixp){mx={mode:"mix",vals:{},q:"",only:d.mixp};drawMix();ov.classList.add("on");dlg.scrollTop=0;setTimeout(()=>{const i=dlg.querySelector(`[data-mxa="${d.mixp}"]`);i&&i.focus()},50);return}
   if(d.dismiss){act("dismiss_suggestion",{customer_id:d.dismiss},"Cleared");return}
   if(d.editc){custForm(cust(d.editc));return}
   if(d.perf){perfForm(perf(d.perf));return}
@@ -1177,6 +1178,7 @@ document.addEventListener("click",async e=>{
     case"newOrderPick":pickCustomer();break;
     case"newPerf":perfForm();break;
     case"batchDirect":batchForm();break;
+    case"mixAll":if(mx){keepMix();mx.only=null;drawMix()}break;
     case"mixForm":mx={mode:"mix",vals:{},q:""};drawMix();ov.classList.add("on");break;
     case"fillForm":mx={mode:"fill",vals:{},q:""};drawMix();ov.classList.add("on");break;
     case"saveMix":{keepMix();const items=Object.entries(mx.vals).filter(([,v])=>(v.a||"")!==""||(v.b||"")!=="").map(([pid,v])=>mx.mode==="mix"?{perfume_id:pid,oil_g:v.a,alcohol_ml:v.b}:{perfume_id:pid,bottles:v.a,mix_ml:v.b});
