@@ -106,7 +106,7 @@ details summary{cursor:pointer;color:var(--mute);font-weight:600;padding:6px 0}
 {
 const API = "https://odikbdiciiivncabqyeo.supabase.co/functions/v1/driver-api";
 const T = {
-  en:{withMe:"Cash with me",withMeSub:"Cash from delivered orders not handed to the office yet",lastHand:"Last handed to office",todayW:"Today",monthW:"This month",delivW:"Orders delivered",
+  en:{earned:"My pay",lastPay:"Last paid",withMeS:"With me",deposited:"Deposited",withMe:"Cash with me",withMeSub:"Cash from delivered orders not handed to the office yet",lastHand:"Last handed to office",todayW:"Today",monthW:"This month",delivW:"Orders delivered",
   chatT:"Chat with Rivan Scents",chatPh:"Write a message",send:"Send",chatEmpty:"No messages yet. Write to the office here.",chatNew:"New message from the office",seen:"seen",
   title:"Driver",pin:"Enter your 4-digit PIN",open:"Open",wrong:"Wrong PIN",today:"Today's deliveries",todo:"to deliver",done:"done today",cash:"QAR collected",
     noOrders:"No orders to deliver right now. New ones appear here by themselves.",taken:"I took it",onway:"On the way",confirmed:"Waiting for pickup",
@@ -117,7 +117,7 @@ const T = {
     needPay:"Choose cash or transfer",needProof:"Upload the transfer picture first",order:"Order",items:"bottles",
     heading:"▶ Heading here",headingNow:"Heading here since",pickFirst:"Choose which order you are going to first",answered:"✓ Answered",noAnswer:"✗ No answer",didAnswer:"Did the customer answer?",
     arrived:"📍 I arrived",ev_call:"Called",ev_whatsapp:"WhatsApp",ev_answered:"Answered",ev_no_answer:"No answer",ev_arrived:"Arrived",ev_heading:"Heading",next:"Next",route:"My route",routeHelp:"Put your orders in the order you will deliver them: first at the top.",saveRoute:"Save my route",changeRoute:"Change",stop:"Stop",routeFirst:"Save your route first",accept:"✅ Order accepted",changed:"✏️ Perfumes changed for order",kRep:"🔁 Replacement",kPick:"↩️ Pick up return",doCollect:"Collect from the customer",doGive:"Give back to the customer",doBring:"Bring",forOrder:"for order",done2:"✅ Done",nOn:"🔔 Notifications on for this phone",nBlocked:"Notifications are blocked. Allow them for this app in your phone settings.",nIos:"On iPhone: tap Share, then Add to Home Screen, open the app from the home screen and tap 🔔 again.",nNo:"This phone's browser can't receive notifications. Use Chrome or Safari.",locNew:"🔄 New location sent",locToast:"New location for order",ev_location:"New location",accepted:"✅ Accepted at",handed:"Handed to you at",ev_accepted:"Accepted",ev_handed:"Handed over"},
-  ar:{withMe:"الكاش معي",withMeSub:"كاش الطلبات المسلّمة ولم يُسلَّم للمكتب بعد",lastHand:"آخر تسليم للمكتب",todayW:"اليوم",monthW:"هذا الشهر",delivW:"طلبات تم توصيلها",
+  ar:{earned:"أجري",lastPay:"آخر دفعة لي",withMeS:"معي",deposited:"تم الإيداع",withMe:"الكاش معي",withMeSub:"كاش الطلبات المسلّمة ولم يُسلَّم للمكتب بعد",lastHand:"آخر تسليم للمكتب",todayW:"اليوم",monthW:"هذا الشهر",delivW:"طلبات تم توصيلها",
   chatT:"محادثة مع ريفان سنتس",chatPh:"اكتب رسالة",send:"إرسال",chatEmpty:"لا توجد رسائل بعد. اكتب للمكتب هنا.",chatNew:"رسالة جديدة من المكتب",seen:"تمت القراءة",
   title:"المندوب",pin:"أدخل الرقم السري (4 أرقام)",open:"دخول",wrong:"الرقم السري غير صحيح",today:"توصيلات اليوم",todo:"للتوصيل",done:"تم اليوم",cash:"ر.ق المحصّلة",
     noOrders:"لا توجد طلبات للتوصيل الآن. الطلبات الجديدة تظهر هنا تلقائياً.",taken:"استلمت الطلب",onway:"في الطريق",confirmed:"بانتظار الاستلام",
@@ -172,7 +172,9 @@ function render(){
   ${me?`<div class="card" style="border:2px solid var(--gold);margin-top:14px"><div class="hd"><div class="grow"><b>💵 ${esc(t("withMe"))}</b><div class="sub">${esc(t("withMeSub"))}</div></div><div class="amt">${esc(qar(me.holding))}</div></div>
   ${me.last_handover?`<div class="sub" style="margin-top:4px">✓ ${esc(t("lastHand"))}: <span class="amt" style="font-size:14px">${esc(qar(me.last_handover.amount))}</span> · <bdi dir="ltr">${new Date(me.last_handover.at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Qatar"})}</bdi></div>`:""}
   <table style="width:100%;margin-top:10px;border-collapse:collapse;font-size:15px"><tr class="sub"><td></td><td>${esc(t("todayW"))}</td><td>${esc(t("monthW"))}</td></tr>
-  ${[["delivW",x=>x.delivered],["cashB",x=>qar(x.cash)],["transfer",x=>qar(x.transfer)]].map(([k,f])=>`<tr style="border-top:1px solid var(--line)"><td style="padding:6px 0">${esc(t(k))}</td><td><b class="ph">${esc(f(me.today))}</b></td><td><b class="ph">${esc(f(me.month))}</b></td></tr>`).join("")}</table></div>`:""}
+  ${[["delivW",x=>x.delivered],["cashB",x=>qar(x.cash)],["transfer",x=>qar(x.transfer)]].map(([k,f])=>`<tr style="border-top:1px solid var(--line)"><td style="padding:6px 0">${esc(t(k))}</td><td><b class="ph">${esc(f(me.today))}</b></td><td><b class="ph">${esc(f(me.month))}</b></td></tr>`).join("")}
+  <tr style="border-top:2px solid var(--gold)"><td style="padding:8px 0"><b>💰 ${esc(t("earned"))}</b></td><td><b class="ph" style="color:var(--green)">${esc(qar((me.earned||{}).today))}</b></td><td><b class="ph" style="color:var(--green)">${esc(qar((me.earned||{}).month))}</b></td></tr></table>
+  ${me.last_pay?`<div class="sub" style="margin-top:4px">💰 ${esc(t("lastPay"))}: <span class="amt" style="font-size:14px">${esc(qar(me.last_pay.amount))}</span> · <bdi dir="ltr">${new Date(me.last_pay.at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Qatar"})}</bdi></div>`:""}</div>`:""}
   <h2>${esc(t("today"))}</h2>
   ${todo.length>1?routePanel(todo):""}
   ${todo.length&&!activeId&&!needRoute&&!routeEdit?`<div class="install" style="background:var(--plumsoft);border-color:#dcc8e4"><b>${esc(t("pickFirst"))}</b></div>`:""}
@@ -234,7 +236,7 @@ function payPanel(o){
 function doneCard(o){
   const lab={delivered:t("delivered"),partial:t("partial"),no_show:t("noshow"),tomorrow:t("tomorrow")}[o.driver_result]||o.status;
   return `<div class="card"><div class="hd"><div class="grow"><b><bdi dir="ltr">#${o.id}</bdi></b> <span class="pill ${o.driver_result==="no_show"?"r":"g"}">${esc(lab)}</span>
-  <div class="sub"><bdi class="ph" dir="ltr">${esc(phoneFmt(o.phone))}</bdi>${o.driver_area?" · "+esc(o.driver_area):""}${o.pay_method?" · "+esc(o.pay_method==="cash"?t("cashB"):t("transfer")):""}</div></div><div class="amt" style="font-size:18px">${esc(qar(o.total))}</div></div></div>`;
+  <div class="sub"><bdi class="ph" dir="ltr">${esc(phoneFmt(o.phone))}</bdi>${o.driver_area?" · "+esc(o.driver_area):""}${o.pay_method?" · "+esc(o.pay_method==="cash"?t("cashB"):t("transfer")):""}${o.pay_method==="cash"&&me&&!o.is_test&&(o.driver_result==="delivered"||o.driver_result==="partial")?((me.unpaid||[]).some(u=>u.id===o.id)?` <span class="pill" style="background:#fde8c8;color:#8a4b00">💵 ${esc(t("withMeS"))}</span>`:` <span class="pill g">✓ ${esc(t("deposited"))}</span>`):""}</div></div><div class="amt" style="font-size:18px">${esc(qar(o.total))}</div></div></div>`;
 }
 
 async function load(quiet){
