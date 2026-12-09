@@ -435,6 +435,40 @@ function vChats(){
 const DRVS=()=>(D&&D.drivers)||[],ACT_DRV=()=>DRVS().filter(x=>x.active),dName=id=>(DRVS().find(x=>x.id==id)||{}).name||"";
 function assignRow(o){const ds=ACT_DRV();if(!ds.length)return "";return `<div class="row asg" style="margin-top:8px;gap:6px"><span class="sub">Driver:</span>${ds.map(x=>`<button type="button" class="chip" data-asg="${o.id}|${x.id}" aria-pressed="${o.driver_id==x.id}">${esc(x.name)}</button>`).join("")}${o.driver_id?"":` <span class="pill r">Not assigned</span>`}</div>`}
 function lastOrd(c){const os=D.orders.filter(o=>o.customer_id===c.id&&o.status!=="cancelled").sort((a,b)=>b.created_at.localeCompare(a.created_at));const o=os[0];return o&&(!c.last_in_at||o.created_at>=c.last_in_at)?o:null}
+function billHTML(o){const c=cust(o.customer_id)||{phone:""},loc=o.location||c.location||"",pf=id=>D.perfumes.find(p=>p.id===id)||{};
+  const logo=(document.querySelector("#bglogo img")||{}).src||"",dt=d=>d?new Date(String(d).length===10?d+"T12:00":d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Qatar"}):"";
+  const items=(o.items||[]).filter(i=>Number(i.qty)>0),sub=items.reduce((a,i)=>a+Number(i.qty)*Number(i.unit_price),0),tot=Number(o.total)||sub,disc=Math.max(sub-tot,0);
+  const mapLink=loc?(/^https?:/.test(loc)?loc:"https://maps.google.com/?q="+encodeURIComponent(loc)):"";
+  const n=v=>Number(v).toLocaleString("en",{maximumFractionDigits:2});
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Bill #${o.id}</title><style>
+@page{size:A5;margin:10mm}*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:#2a1f33;font-size:12px}
+.top{display:flex;align-items:center;gap:12px;border-bottom:2px solid #5b2a6e;padding-bottom:8px}.top img{width:58px;height:58px;object-fit:contain}
+.brand{flex:1}.brand b{font-size:20px;letter-spacing:3px;color:#5b2a6e;font-family:Georgia,serif}.brand div{color:#8a7a95;font-size:11px}
+.no{text-align:right}.no b{font-size:15px}.no div{font-size:11px;color:#6b5c75}
+.two{display:flex;gap:10px;margin:10px 0}.box{flex:1;border:1px solid #e3d8ea;border-radius:8px;padding:7px 9px}.box h4{margin:0 0 3px;font-size:10px;color:#8a7a95;font-weight:600;display:flex;justify-content:space-between}
+.box p{margin:0;font-size:13px}.ltr{direction:ltr;unicode-bidi:embed}
+table{width:100%;border-collapse:collapse;margin-top:4px}th{background:#5b2a6e;color:#fff;font-size:10.5px;padding:6px 6px;text-align:left;font-weight:600}th.r,td.r{text-align:right}th.c,td.c{text-align:center}
+td{padding:7px 6px;border-bottom:1px solid #eee4f2;vertical-align:top}td .ar{display:block;direction:rtl;text-align:left;color:#6b5c75;font-size:11.5px}
+.tot{margin-top:8px;margin-left:auto;width:62%}.tot div{display:flex;justify-content:space-between;padding:4px 6px}.tot .g{background:#f3ecf7;border-radius:8px;font-size:15px;font-weight:700;color:#5b2a6e;padding:8px 8px}
+.thanks{margin-top:14px;text-align:center;border-top:1px dashed #cdbfd6;padding-top:10px}.thanks .ar{direction:rtl;font-size:14px;font-weight:600;color:#5b2a6e}.thanks .en{color:#6b5c75;margin-top:2px}.ig{margin-top:6px;font-weight:700;color:#5b2a6e}
+.test{color:#b42318;font-weight:700;border:2px solid #b42318;display:inline-block;padding:1px 6px;border-radius:6px}
+</style></head><body>
+<div class="top">${logo?`<img src="${logo}" alt="">`:""}<div class="brand"><b>RIVAN SCENTS</b><div>ريفان سنتس · Doha, Qatar</div></div>
+<div class="no"><b><bdi>Bill #${o.id}</bdi> · <bdi dir="rtl">فاتورة</bdi></b>${o.is_test?` <span class="test">TEST</span>`:""}<div><bdi>Date</bdi> · <bdi dir="rtl">التاريخ</bdi> <bdi dir="ltr">${dt(o.created_at)}</bdi></div>${o.delivery_date?`<div><bdi>Delivery</bdi> · <bdi dir="rtl">التوصيل</bdi> <bdi dir="ltr">${dt(o.delivery_date)}</bdi></div>`:""}</div></div>
+<div class="two"><div class="box"><h4><span>Customer number</span><span>رقم العميل</span></h4><p class="ltr">+${esc(String(c.phone||"").replace(/^\+/,""))}</p></div>
+<div class="box"><h4><span>Location</span><span>الموقع</span></h4><p>${o.area?esc(o.area):""}${mapLink?`${o.area?"<br>":""}<span class="ltr" style="font-size:10px;word-break:break-all;color:#5b2a6e">${esc(mapLink)}</span>`:o.area?"":"—"}</p></div></div>
+<table><thead><tr><th><bdi>Perfume</bdi> · <bdi dir="rtl">العطر</bdi></th><th class="c">Qty<br>الكمية</th><th class="r">Price<br>السعر</th><th class="r">Total<br>المجموع</th></tr></thead><tbody>
+${items.map(i=>{const p=pf(i.perfume_id),free=Number(i.unit_price)===0;return `<tr><td><b>${pad(i.code??p.code)}</b> ${esc(i.name||p.name||"")}${p.brand?` <span style="color:#8a7a95">· ${esc(p.brand)}</span>`:""}${p.name_ar?`<span class="ar">${esc(p.name_ar)}</span>`:""}</td><td class="c">${i.qty}</td><td class="r">${free?"Free<br>مجاني":n(i.unit_price)}</td><td class="r">${free?"0":n(Number(i.qty)*Number(i.unit_price))}</td></tr>`}).join("")}
+</tbody></table>
+<div class="tot">${disc>0?`<div><span><bdi>Subtotal</bdi> · <bdi dir="rtl">المجموع الفرعي</bdi></span><span>${n(sub)} QAR</span></div><div><span><bdi>Discount</bdi> · <bdi dir="rtl">خصم</bdi></span><span>− ${n(disc)} QAR</span></div>`:""}<div class="g"><span><bdi>Total</bdi> · <bdi dir="rtl">الإجمالي</bdi></span><span>${n(tot)} QAR</span></div></div>
+<div class="thanks"><div class="ar">شكراً لاختيارك ريفان سنتس، نتمنى أن ينال العطر إعجابك 🤍</div><div class="en">Thank you for choosing Rivan Scents. We hope you love your perfume.</div><div class="ig">Instagram: @rivanscentsqa</div></div>
+</body></html>`}
+function printBill(id){const o=D.orders.find(x=>x.id==id);if(!o)return;const html=billHTML(o);
+  open_(`<div class="row"><h2 class="grow">🧾 Bill #${o.id}</h2><button class="btn" data-act="close">Close</button></div>
+  <iframe id="billf" title="Bill" style="width:100%;height:62vh;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
+  <div class="acts"><button class="btn" data-billdl="${o.id}">⬇ Download</button><button class="btn pri" data-billpr="1">🖨 Print</button></div>
+  <p class="sub" style="margin:6px 0 0">In the print window choose paper size <b>A5</b>. If printing doesn't open here, tap Download and print the file.</p>`);
+  const f=$("#billf");f.srcdoc=html}
 function itemsLine(o){return(o.items||[]).map(i=>`${pad(i.code)} ${esc(i.name)} ×${i.qty}${Number(i.unit_price)===0?' <span class="pill g">free</span>':""}`).join(", ")}
 const pidOf=k=>k.split("~")[0],isFree=k=>k.endsWith("~f");
 const qtyOf=id=>(card.sel.get(id)?.qty||0)+(card.sel.get(id+"~f")?.qty||0);
@@ -450,6 +484,7 @@ function vOrders(){
     <div>${itemsLine(o)}</div>${o.ordered_note?`<div class="sub">${esc(o.ordered_note)}</div>`:""}${o.driver_at||o.picked_up_at?`<div class="sub">🚚 ${o.driver_result?esc(({delivered:"Driver: delivered",partial:"Driver: part bought",no_show:"Driver: didn't pick up",tomorrow:"Driver: moved to tomorrow"})[o.driver_result])+" at "+hm(o.driver_at):"Driver took it at "+hm(o.picked_up_at)+" · on the way"}${o.pay_method?` · <b>${o.pay_method==="cash"?"Cash":"Transfer"}</b>`:""}${o.pay_method==="cash"&&["delivered","partial"].includes(o.driver_result)&&!o.is_test?(unpaidIds().has(o.id)?` <span class="pill" style="background:#fde8c8;color:#8a4b00">💵 with driver</span>`:` <span class="pill g">✓ deposited</span>`):""}${o.driver_area?" · "+esc(o.driver_area):""}${o.pay_method==="transfer"?` <button class="linkbtn" data-proof="${o.id}">See transfer</button>`:""}</div>`:""}${o.driver_id&&!["confirmed","on_the_way"].includes(o.status)?`<div class="sub">🚚 ${esc(dName(o.driver_id))}</div>`:""}${["confirmed","on_the_way"].includes(o.status)&&o.location_at&&o.location_at>o.created_at?`<div class="sub" style="color:#8a4b00"><b>🔄 Customer sent a new location at ${hm(o.location_at)}</b>. The driver has it.</div>`:""}${trail(o)}<div class="sub">#${o.id} · ${nice(o.created_at)}${o.area?" · "+esc(o.area):""}${o.note?" · "+esc(o.note):""}${o.delivered_day?" · delivered "+nice(o.delivered_day):""}</div></div><b class="num">${qar(o.total)}</b></div>
     ${["confirmed","on_the_way"].includes(o.status)?assignRow(o):""}${["confirmed","on_the_way"].includes(o.status)?`<div class="row" style="margin-top:8px"><button class="btn" data-edit="${o.id}">✏️ Add or change perfumes</button></div>`:""}${["confirmed","on_the_way"].includes(o.status)||o.handed_at?`<div class="row" style="margin-top:8px;gap:6px">${o.handed_at?`<button class="btn" disabled style="opacity:.8">📦 Handed to driver ${hm(o.handed_at)} 🔒</button>`:`<button class="btn gold" data-hand="${o.id}">📦 Handed to driver</button>`}${o.accepted_at?`<span class="pill g">✅ Driver accepted ${hm(o.accepted_at)}</span>`:o.handed_at?`<span class="pill">Waiting for driver to accept</span>`:""}</div>`:""}<div class="row" style="margin-top:10px">
     ${o.status==="confirmed"?(o.confirm_sent_at?"":markBtn(c,o,"confirm")):waBtn(c.phone,fill(o.status==="on_the_way"?"way":"review",c,o),o.status==="on_the_way"?"On the way msg":"Ask review")}
+    ${["confirmed","on_the_way","delivered"].includes(o.status)&&(o.items||[]).length?`<button class="btn" data-bill="${o.id}">🧾 Print bill</button>`:""}
     ${(o.status==="confirmed"||o.status==="on_the_way")?((o.location||c.location)?`<a class="btn" href="${esc(/^https?:/.test(o.location||c.location)?(o.location||c.location):"https://maps.google.com/?q="+encodeURIComponent(o.location||c.location))}" target="_blank" rel="noopener">📍 Location${o.location_at&&o.location_at>o.created_at?" (new "+hm(o.location_at)+")":""}</a>`:(o.loc_asked_at?`<span class="pill">📍 Location asked ${hm(o.loc_asked_at)}</span>`:markBtn(c,o,"location"))):""}
     </div><details class="more-acts"><summary>More options</summary><div class="row">
     ${o.status==="confirmed"||o.status==="on_the_way"?`<p class="sub" style="width:100%;margin:0">Only if the driver can't update it himself:</p>${o.status==="confirmed"?`<button class="btn" data-st="${o.id}|on_the_way">Mark on the way</button>`:""}<button class="btn" data-st="${o.id}|delivered">Mark delivered</button><button class="btn danger" data-st="${o.id}|no_show">Didn't pick up</button><button class="btn danger" data-st="${o.id}|cancelled">Cancelled</button>`:""}
@@ -1139,6 +1174,9 @@ document.addEventListener("click",async e=>{
   if(d.chat){chatView(d.chat);return}
   if(d.dchat){dcOpen(d.dchat);return}
   if(d.cashrx){cashRx(d.cashrx);return}
+  if(d.bill){printBill(d.bill);return}
+  if(d.billpr){const f=$("#billf");try{f.contentWindow.focus();f.contentWindow.print()}catch(er){toast("Printing is blocked here. Tap Download and print the file.")}return}
+  if(d.billdl){const o=D.orders.find(x=>x.id==d.billdl);if(!o)return;const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([billHTML(o)],{type:"text/html"}));a.download=`Rivan-Scents-bill-${o.id}.html`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);return}
   if(d.mixp){mx={mode:"mix",vals:{},q:"",only:d.mixp};drawMix();ov.classList.add("on");dlg.scrollTop=0;setTimeout(()=>{const i=dlg.querySelector(`[data-mxa="${d.mixp}"]`);i&&i.focus()},50);return}
   if(d.dismiss){act("dismiss_suggestion",{customer_id:d.dismiss},"Cleared");return}
   if(d.editc){custForm(cust(d.editc));return}
