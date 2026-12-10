@@ -92,7 +92,7 @@ details summary{cursor:pointer;color:var(--mute);font-weight:600;padding:6px 0}
 </head>
 <body>
 <header class="top" id="top" hidden>
-  <img src="icon-192.png" alt="">
+  <img src="logo-192.png" alt="">
   <div class="grow"><h1>Rivan Scents</h1><div class="sub" id="st"></div></div>
   <button class="ib" id="lang" type="button">عربي</button>
   <button class="ib chat" id="cb" type="button" aria-label="Chat">💬<i id="cbn" hidden></i></button>
@@ -151,7 +151,7 @@ function applyLang(){document.documentElement.lang=lang;document.documentElement
 
 function loginView(msg){
   $("#top").hidden=true;
-  $("#app").innerHTML=`<div class="login"><img src="icon-512.png" alt=""><h2>${esc(t("pin"))}</h2>
+  $("#app").innerHTML=`<div class="login"><img src="logo-512.png" alt=""><h2>${esc(t("pin"))}</h2>
   <form id="lf"><input type="password" id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" style="text-align:center;font-size:24px;letter-spacing:.5em" aria-label="PIN">
   <button class="btn pri" style="width:100%;margin-top:12px">${esc(t("open"))}</button></form>${msg?`<p class="err">${esc(msg)}</p>`:""}
   <p class="sub" style="margin-top:20px"><button type="button" class="ib" id="lang2">${lang==="ar"?"English":"عربي"}</button></p></div>`;
