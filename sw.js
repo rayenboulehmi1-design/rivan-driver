@@ -1,5 +1,5 @@
 // Keeps the app shell available so it opens like an app; orders always come live from the server.
-const CACHE = "rivan-driver-v9";
+const CACHE = "rivan-driver-v10";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
