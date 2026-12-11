@@ -182,7 +182,7 @@ const first=c=>String(c&&(c.name||c.wa_name)||"").trim().split(/\s+/)[0]||"";
 const perf=id=>D.perfumes.find(p=>p.id===id);
 const cust=id=>D.customers.find(c=>c.id===id);
 const tpl=k=>(D.settings.templates&&D.settings.templates[k])||DEF_TPL[k];
-const fill=(k,c,o)=>tpl(k).replaceAll("{name}",first(c)).replaceAll("{items}",o?(o.items||[]).map(i=>"• "+pad(i.code)+" "+i.name+" × "+i.qty+(Number(i.unit_price)===0?" (هدية)":"")).join("\n"):"").replaceAll("{total}",o?String(Math.round(o.total)):"").replaceAll("{delivery}",o?dayAr(o.delivery_date):"اليوم");
+const fill=(k,c,o)=>tpl(k).replaceAll("{name}",first(c)).replaceAll("{items}",o?(o.items||[]).map(i=>"• "+pad(i.code)+" "+((perf(i.perfume_id)||{}).name_ar||i.name)+" × "+i.qty+(Number(i.unit_price)===0?" (هدية)":"")).join("\n"):"").replaceAll("{total}",o?String(Math.round(o.total)):"").replaceAll("{delivery}",o?dayAr(o.delivery_date):"اليوم");
 const S=k=>Number(D.settings[k]??0);
 
 /* ---- Supabase through the viewer's connector ---- */
@@ -387,7 +387,13 @@ function vMore(){const it=(t,i,l,d)=>`<button class="mi" data-tab="${t}"><span c
 function sugText(c){const it=(c.suggestion&&c.suggestion.items)||[];return it.map(i=>pad(i.code)+" "+i.name+(i.qty>1?" ×"+i.qty:"")).join(", ")}
 function preview(c){return c.last_type&&c.last_type!=="text"&&!c.last_body?"["+c.last_type+"]":(c.last_body||"")}
 const LOC_MSG="مرحبا 🌸 ممكن ترسل لنا موقعك (Location) هنا على الواتساب عشان يوصلك المندوب بسهولة؟ شكراً";
-const markBtn=(c,o,k)=>{const a=waBtn(c.phone,k==="confirm"?fill("confirm",c,o):LOC_MSG,k==="confirm"?"Send confirmation":"📍 Ask location");return a.replace('<a class="wa"',`<a class="wa" data-mark="${o.id}|${k}"`)};
+const LOC_EN="Hello 🌸 could you please send us your location here on WhatsApp so our driver can reach you easily? Thank you";
+const CONF_EN="Hi {name}, your Rivan Scents order is confirmed:\n{items}\nTotal: {total} QAR, free delivery.\nDelivery: {delivery}. We will contact you before delivery.";
+const dayEn=d=>{if(!d||d<=D.today)return"today";if(d===dayAdd(D.today,1))return"tomorrow";return new Date(d+"T12:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})};
+const fillEn=(c,o)=>((D.settings.templates&&D.settings.templates.confirm_en)||CONF_EN).replaceAll("{name}",first(c)||"there").replaceAll("{items}",o?(o.items||[]).map(i=>"• "+pad(i.code)+" "+i.name+" × "+i.qty+(Number(i.unit_price)===0?" (gift)":"")).join("\n"):"").replaceAll("{total}",o?String(Math.round(o.total)):"").replaceAll("{delivery}",o?dayEn(o.delivery_date):"today");
+const langPair=(c,o,k,label)=>{const ar=k==="confirm"?fill("confirm",c,o):LOC_MSG,en=k==="confirm"?fillEn(c,o):LOC_EN,mk=a=>o?a.replace('<a class="wa"',`<a class="wa" data-mark="${o.id}|${k}"`):a;
+  return `<span class="lpair"><span class="lpl">${label}</span>${mk(waBtn(c.phone,ar,"عربي"))}${mk(waBtn(c.phone,en,"English"))}</span>`};
+const markBtn=(c,o,k)=>langPair(c,o,k,k==="confirm"?"✓ Send confirmation":"📍 Ask location");
 const isOpenO=o=>!!o&&["confirmed","on_the_way"].includes(o.status);
 function latestOrd(c){return D.orders.filter(o=>o.customer_id===c.id&&o.status!=="cancelled").sort((a,b)=>b.created_at.localeCompare(a.created_at))[0]||null}
 function chatState(c){
@@ -820,7 +826,7 @@ function histHtml(h){if(!h.length)return '<p class="sub">No orders yet.</p>';
   return `<div class="list" style="margin-top:6px">${h.map(o=>`<div style="border-top:1px solid var(--line);padding-top:8px"><div class="row"><b class="grow">${nice(o.delivered_day||o.created_at)}</b><span class="pill ${o.status==="delivered"?"g":["cancelled","no_show","returned"].includes(o.status)?"r":""}">${STAT[o.status]}</span><b class="num">${qar(o.total)}</b></div><div class="sub">${itemsLine(o)}${Number(o.refund_amount)>0?` · refunded ${qar(o.refund_amount)}`:""}</div></div>`).join("")}</div>`}
 async function chatView(cid){
   const c=cust(cid);open_(`<div class="row"><h2 class="grow">${esc(who(c))}</h2>${waBtn(c.phone,"","Open WhatsApp")}<button class="btn" data-act="close">Close</button></div><p class="sub">+${esc(c.phone)}${c.area?" · "+esc(c.area):""}</p><div class="msgs" id="msgs"><div class="sub">Loading…</div></div>
-  <div class="row" style="margin-top:10px"><button class="btn gold" data-order="${esc(c.id)}">Take order</button>${(()=>{const oo=D.orders.filter(o=>o.customer_id===c.id&&["confirmed","on_the_way"].includes(o.status)).sort((x,y)=>y.id-x.id)[0];return oo?markBtn(c,oo,"location"):waBtn(c.phone,LOC_MSG,"📍 Ask location")})()}${Object.keys(DEF_TPL).map(k=>k==="confirm"?"":waBtn(c.phone,fill(k,c),TPL_NAMES[k])).join("")}</div>`);
+  <div class="row" style="margin-top:10px"><button class="btn gold" data-order="${esc(c.id)}">Take order</button>${(()=>{const oo=D.orders.filter(o=>o.customer_id===c.id&&["confirmed","on_the_way"].includes(o.status)).sort((x,y)=>y.id-x.id)[0];return oo?markBtn(c,oo,"location"):langPair(c,null,"location","📍 Ask location")})()}${Object.keys(DEF_TPL).map(k=>k==="confirm"?"":waBtn(c.phone,fill(k,c),TPL_NAMES[k])).join("")}</div>`);
   try{const ms=await api("messages",{customer_id:cid});const box=$("#msgs");if(!box)return;
     box.innerHTML=ms.length?ms.map(m=>`<div class="bub ${m.direction} ar" dir="auto">${m.body?esc(m.body):`<i>[${esc(m.type)}]</i>`}${m.detected?`<small>Spotted: ${esc(m.detected.map(i=>pad(i.code)+" "+i.name).join(", "))}</small>`:""}<small>${new Date(m.created_at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</small></div>`).join(""):`<div class="sub">No messages saved yet.</div>`;
     box.scrollTop=box.scrollHeight;const x=cust(cid);if(x){x.unread=0;render()}}
@@ -1176,7 +1182,7 @@ function receiveForm(){const hs=D.holds||[];const sel={};hs.forEach(h=>sel[h.id]
 /* ---- events ---- */
 document.addEventListener("click",e=>{const a=e.target.closest("a[data-mark]");if(!a)return;const[oid,k]=a.dataset.mark.split("|");
   const o=D.orders.find(x=>x.id==oid);if(o){if(k==="confirm")o.confirm_sent_at=o.confirm_sent_at||new Date().toISOString();else o.loc_asked_at=o.loc_asked_at||new Date().toISOString()}
-  apiFn("crm_order_mark",{order_id:Number(oid),field:k}).catch(er=>toast(errMsg(er)));setTimeout(()=>{if(ov.classList.contains("on")&&a.closest("#dlg"))a.remove();else render()},300)},true);
+  apiFn("crm_order_mark",{order_id:Number(oid),field:k}).catch(er=>toast(errMsg(er)));setTimeout(()=>{if(ov.classList.contains("on")&&a.closest("#dlg"))(a.closest(".lpair")||a).remove();else render()},300)},true);
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;const d=t.dataset;
   if(d.tab){tab=d.tab;pq="";render();$("#sc").scrollTop=0;return}
@@ -1503,6 +1509,7 @@ table{background:#fff;border-radius:14px}
 .pb .q{top:-8px;left:-7px;right:auto;bottom:auto;z-index:2}
 .pb.sk-ready,.pb.sk-fill,.pb.sk-oil,.pb.sk-out{min-height:74px;padding:8px 4px 13px;border-width:1.5px}
 .pad:has(.bk){padding-bottom:12px!important}
+.lpair{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;border:1.5px solid #bfe3c9;background:#f0faf3;border-radius:14px;padding:5px 6px 5px 10px}.lpair .lpl{font-size:13px;font-weight:700;color:#1f6b3a;margin-right:2px}.lpair .wa{padding:8px 12px;min-height:0}
 .sk-leg{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11.5px;color:var(--mute);margin:0 0 10px}.sk-leg span{display:inline-flex;align-items:center;gap:4px}.sk-leg i{width:14px;height:14px;border-radius:4px;display:inline-block;border:1.5px solid}
 .si{border-radius:12px;background:#fff}
 .step button{background:var(--goldsoft);border-color:#dfcdea;color:var(--ink)}
