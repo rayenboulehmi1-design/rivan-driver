@@ -325,6 +325,14 @@ const ICON={today:ic('<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6
 const oilTotal=()=>D.perfumes.reduce((a,p)=>a+Math.max(Number(p.oil_stock_g)||0,0),0),readyTotal=()=>D.perfumes.reduce((a,p)=>a+Math.max(p.ready_stock||0,0),0);
 const PB=`<svg class="pbi" viewBox="0 0 24 24" aria-hidden="true" style="width:1.05em;height:1.05em;vertical-align:-0.18em;display:inline-block"><rect x="9" y="1.5" width="6" height="3.2" rx="1" fill="#b8912f"/><path d="M15 3.1h2.6" stroke="#b8912f" stroke-width="1.4" stroke-linecap="round"/><rect x="10.2" y="4.6" width="3.6" height="2.6" fill="#8e6a1e"/><path d="M6.5 10.2c0-1.8 1.4-3.1 3.2-3.1h4.6c1.8 0 3.2 1.3 3.2 3.1v8.6c0 2-1.6 3.6-3.6 3.6H10.1c-2 0-3.6-1.6-3.6-3.6z" fill="#c9a6e3" stroke="#6d3a8c" stroke-width="1.3"/><path d="M8.6 12.2c0-.9.6-1.4 1.4-1.4" stroke="#fff" stroke-width="1.2" stroke-linecap="round" fill="none" opacity=".8"/><rect x="9.3" y="14.2" width="5.4" height="3.6" rx=".8" fill="#fff" opacity=".75"/></svg>`;
 const BML=()=>S("bottle_ml")||50,toFill=p=>Math.floor((Number(p.mix_ml)||0)/BML()),fillTotal=()=>D.perfumes.filter(p=>p.active).reduce((a,p)=>a+toFill(p),0);
+// One stock code for the whole CRM: yellow+red = ready bottles, purple = ready to fill (mix), teal = oil only (can prepare), grey = nothing
+const oilG=p=>Math.max(Math.round(Number(p.oil_stock_g)||0),0),fmtG=x=>x>=1000?(x/1000).toLocaleString("en",{maximumFractionDigits:1})+"kg":x+"g";
+function stk(p,ready){const r=Math.max(ready??((p.ready_stock||0)-(p.reserved||0)),0),f=toFill(p),o=oilG(p);
+  const c=r>0?"sk-ready":f>0?"sk-fill":o>0?"sk-oil":"sk-out";
+  const badges=(r>0?`<span class="bk bk-r">${r}</span>`:"")+(f>0?`<span class="bk bk-f">${PB}${f}</span>`:"")+(o>0?`<span class="bk bk-o">🛢${fmtG(o)}</span>`:"")+(c==="sk-out"?`<span class="bk bk-x">🔒</span>`:"");
+  const line=r>0?`${r} ready`:f>0?`${f} to fill`:o>0?`can prepare`:"none";
+  return {r,f,o,c,badges,line}}
+const stkLegend=()=>`<div class="sk-leg"><span><i style="background:#fdf3c4;border-color:#e6c65a"></i><b style="color:#d92d20">●</b> ready bottles</span><span><i style="background:#f1e7f8;border-color:#b48ad0"></i>${PB.replace("<svg",'<svg style="width:10px;height:12px;color:#6d3a8c"')} to fill (mix)</span><span><i style="background:#e1f3f0;border-color:#5fb3a8"></i>🛢 oil only, can prepare</span><span><i style="background:#ecebe8;border-color:#d9d6d0"></i>🔒 nothing</span></div>`;
 const mixTotal=()=>D.perfumes.reduce((a,p)=>a+Math.max(Number(p.mix_ml)||0,0),0);
 const canMix=()=>oilTotal()>0&&Number(S("alcohol_stock_ml"))>0,canFill=()=>mixTotal()>0&&Number(S("bottles_stock"))>0;
 const rawMissing=()=>(canMix()||canFill())?[]:[oilTotal()>0?"":"oil",Number(S("bottles_stock"))>0?"":"empty bottles",Number(S("alcohol_stock_ml"))>0?"":"alcohol"].filter(Boolean);
@@ -594,19 +602,17 @@ function drawOC(){const q=oc.q.toLowerCase();
 function drawReady(){if(rp&&rp.mode==="oil")return drawOil();
   const ps=D.perfumes.filter(p=>p.active&&p.code!=null).sort((a,b)=>(a.code??999)-(b.code??999));
   const av=p=>Math.max(p.ready_stock-(p.reserved||0),0),n=ps.filter(p=>av(p)>0).length,lt=Math.max(Number(rp.lt)||0,1);
-  const FL={all:()=>true,in:p=>av(p)>0,empty:p=>av(p)===0,low:p=>av(p)<lt,fill:p=>toFill(p)>0};
+  const FL={all:()=>true,in:p=>av(p)>0,empty:p=>av(p)===0,low:p=>av(p)<lt,fill:p=>toFill(p)>0,oil:p=>oilG(p)>0};
   const q=rp.q.toLowerCase(),list=ps.filter(p=>!q||(pad(p.code)+" "+p.name+" "+(p.brand||"")).toLowerCase().includes(q)).filter(FL[rp.f]||FL.all);
   const cnt=k=>ps.filter(FL[k]).length;
   const sel=rp.sel&&ps.find(p=>p.id===rp.sel);
-  const tile=p=>{const a=av(p),on=a>0,f=toFill(p),mixOnly=!on&&f>0;return `<button type="button" data-rp="${esc(p.id)}" aria-pressed="${rp.sel===p.id}" style="position:relative;text-align:left;border-radius:14px;padding:10px 10px 8px;border:2px solid ${rp.sel===p.id?"#5b2a6e":on?"#e6c65a":mixOnly?"#b48ad0":"#d9d6d0"};background:${on?"#fdf3c4":mixOnly?"#f1e7f8":"#ecebe8"};color:${on||mixOnly?"#2a2118":"#9a968f"};font:inherit;cursor:pointer;min-height:64px">
-    ${on?`<span style="position:absolute;top:-8px;right:-8px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#d92d20;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.25)">${a}</span>`:mixOnly?"":`<span style="position:absolute;top:6px;right:8px;font-size:13px">🔒</span>`}
-    ${f?`<span style="position:absolute;bottom:-8px;right:-8px;min-width:24px;height:22px;padding:0 6px;border-radius:11px;background:#6d3a8c;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.25)">${PB}${f}</span>`:""}
-    <b style="display:block;font-size:13px">${pad(p.code)}</b><span style="font-size:13px;line-height:1.2;display:block">${esc(p.name)}</span>${mixOnly?`<span style="font-size:11px;color:#6d3a8c;font-weight:600">Ready to fill</span>`:""}</button>`};
+  const tile=p=>{const k=stk(p,av(p));return `<button type="button" class="${k.c}" data-rp="${esc(p.id)}" aria-pressed="${rp.sel===p.id}" style="position:relative;text-align:left;border-radius:14px;padding:10px 10px 8px;border:2px solid;${rp.sel===p.id?"outline:3px solid #5b2a6e;outline-offset:1px;":""}font:inherit;cursor:pointer;min-height:64px">${k.badges}
+    <b style="display:block;font-size:13px">${pad(p.code)}</b><span style="font-size:13px;line-height:1.2;display:block">${esc(p.name)}</span><span style="font-size:11px;font-weight:600;opacity:.8">${k.line}</span></button>`};
   const g=sel?Number(sel.oil_stock_g):0;
   dlg.innerHTML=`<div class="row"><h2 class="grow">Ready perfumes</h2><button class="btn" data-act="close">Close</button></div>
-  <p class="sub" style="margin:0 0 8px">${n} available · tap a perfume to see what's left. The red number is bottles you can still sell (ready minus already ordered). ${PB} purple = bottles you can fill from the mix (${BML()} ml each).</p>
+  <p class="sub" style="margin:0 0 8px">${n} available · tap a perfume to see what's left. Red = bottles you can still sell (ready minus already ordered). ${PB} purple = bottles you can fill from the mix (${BML()} ml each). 🛢 = oil you can prepare from.</p>${stkLegend()}
   <input id="rpq" type="search" placeholder="Search number or name" value="${esc(rp.q)}" style="margin-bottom:8px">
-  <div class="chips" style="margin:0 0 8px;flex-wrap:wrap">${[["all","All"],["in","In stock"],["empty","Empty (0)"],["low","Less than"],["fill","Ready to fill"]].map(([k,l])=>`<button type="button" class="chip" data-rpf="${k}" aria-pressed="${rp.f===k}">${l}${k==="low"?"":` · ${cnt(k)}`}</button>`).join("")}</div>
+  <div class="chips" style="margin:0 0 8px;flex-wrap:wrap">${[["all","All"],["in","In stock"],["empty","Empty (0)"],["low","Less than"],["fill","🟣 Ready to fill"],["oil","🛢 Can prepare (oil)"]].map(([k,l])=>`<button type="button" class="chip" data-rpf="${k}" aria-pressed="${rp.f===k}">${l}${k==="low"?"":` · ${cnt(k)}`}</button>`).join("")}</div>
   ${rp.f==="low"?`<div class="row" style="gap:8px;margin:0 0 10px;align-items:center"><span>Less than</span><input id="rplt" inputmode="numeric" value="${esc(rp.lt)}" style="width:80px;padding:8px;text-align:center"><span>bottles · <b>${cnt("low")}</b> perfumes</span></div>`:""}
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px 10px;padding-top:6px">${list.map(tile).join("")||`<div class="empty">No match.</div>`}</div>
   ${sel?`<div class="card" style="position:sticky;bottom:0;margin-top:14px;border:2px solid #5b2a6e;box-shadow:0 -4px 16px rgba(0,0,0,.08)"><div class="row"><h3 class="grow" style="margin:0">${pad(sel.code)} ${esc(sel.name)}</h3>${av(sel)>0?`<span class="pill g">Available</span>`:`<span class="pill" style="background:#ecebe8;color:#6b6760">🔒 Out of stock</span>`}</div>
@@ -623,12 +629,12 @@ function drawOil(){
   const cnt=k=>ps.filter(FL[k]).length,n=cnt("in"),tot=ps.reduce((a,p)=>a+g(p),0);
   const sel=rp.sel&&ps.find(p=>p.id===rp.sel);
   const fmtG=x=>x>=1000?(x/1000).toLocaleString("en",{maximumFractionDigits:1})+"kg":x+"g";
-  const tile=p=>{const on=g(p)>0,b=bt(p);return `<button type="button" data-rp="${esc(p.id)}" aria-pressed="${rp.sel===p.id}" style="position:relative;text-align:left;border-radius:14px;padding:10px 10px 8px;border:2px solid ${rp.sel===p.id?"#5b2a6e":on?"#e6c65a":"#d9d6d0"};background:${on?"#fdf3c4":"#ecebe8"};color:${on?"#2a2118":"#9a968f"};font:inherit;cursor:pointer;min-height:64px">
-    ${on?`<span style="position:absolute;top:-8px;right:-8px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#d92d20;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.25)">${fmtG(g(p))}</span>`:`<span style="position:absolute;top:6px;right:8px;font-size:13px">🔒</span>`}
-    ${on&&b?`<span style="position:absolute;bottom:-8px;right:-8px;min-width:24px;height:22px;padding:0 6px;border-radius:11px;background:#6d3a8c;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.25)">≈${b} ${PB}</span>`:""}
+  const tile=p=>{const on=g(p)>0,b=bt(p);return `<button type="button" class="${on?"sk-oil":"sk-out"}" data-rp="${esc(p.id)}" aria-pressed="${rp.sel===p.id}" style="position:relative;text-align:left;border-radius:14px;padding:10px 10px 8px;border:2px solid;${rp.sel===p.id?"outline:3px solid #5b2a6e;outline-offset:1px;":""}font:inherit;cursor:pointer;min-height:64px">
+    ${on?`<span class="bk" style="top:-8px;right:-7px;background:#2a8a7e">🛢${fmtG(g(p))}</span>`:`<span class="bk bk-x">🔒</span>`}
+    ${on&&b?`<span class="bk" style="bottom:-8px;right:-7px;background:#2a8a7e">≈${b} ${PB}</span>`:""}
     <b style="display:block;font-size:13px">${pad(p.code)}</b><span style="font-size:13px;line-height:1.2;display:block">${esc(p.name)}</span></button>`};
   dlg.innerHTML=`<div class="row"><h2 class="grow">🛢 Available oils</h2><button class="btn" data-act="close">Close</button></div>
-  <p class="sub" style="margin:0 0 8px">${n} oils in stock · ${fmtG(tot)} in total. The red number is oil left. ${PB} purple = about how many bottles that oil still makes. Grey 🔒 = no oil.</p>
+  <p class="sub" style="margin:0 0 8px">${n} oils in stock · ${fmtG(tot)} in total. 🛢 teal = oil left. ≈${PB} = about how many bottles that oil still makes. Grey 🔒 = no oil.</p>
   <input id="rpq" type="search" placeholder="Search number or name" value="${esc(rp.q)}" style="margin-bottom:8px">
   <div class="chips" style="margin:0 0 8px;flex-wrap:wrap">${[["all","All"],["in","In stock"],["empty","Empty (0)"],["low","Less than"],["bot","Enough for a bottle"]].map(([k,l])=>`<button type="button" class="chip" data-rpf="${k}" aria-pressed="${rp.f===k}">${l}${k==="low"?"":` · ${cnt(k)}`}</button>`).join("")}</div>
   ${rp.f==="low"?`<div class="row" style="gap:8px;margin:0 0 10px;align-items:center"><span>Less than</span><input id="rplt" inputmode="numeric" value="${esc(rp.lt)}" style="width:90px;padding:8px;text-align:center"><span>g · <b>${cnt("low")}</b> oils</span></div>`:""}
@@ -777,7 +783,7 @@ function drawCard(){
   ${was.length?`<div class="det" style="background:color-mix(in srgb,var(--rouge) 14%,transparent)">${was.map(i=>`Number ${pad(i.code)} was <b>${esc(i.was)}</b> until recently. Make sure they mean ${esc(i.name)}.`).join("<br>")}</div>`:""}
   ${c.suggestion&&c.suggestion.screenshot&&!card.order?`<div class="det">They sent a screenshot. Open the chat on your phone and tap the numbers it shows.</div>`:""}
   <div class="row" style="margin:10px 0"><input id="cardq" type="search" class="grow" placeholder="Type a number or name" value="${esc(card.q)}"><span class="sub">Tapping adds:</span><button type="button" class="chip" data-mode="paid" aria-pressed="${card.mode!=="free"}">Paid</button><button type="button" class="chip" data-mode="free" aria-pressed="${card.mode==="free"}">Free</button></div>
-  <div class="pad">${ps.map(p=>{const n=qtyOf(p.id);return `<button type="button" class="pb ${n?"on":""} ${card.sug.has(p.id)?"sug":""} ${p.ready_stock-p.reserved<=0?"out":""}" data-pick="${esc(p.id)}" title="${esc(p.name)}"><span><b>${pad(p.code)}</b><small>${esc(p.name)}</small><small>${p.ready_stock-p.reserved} ready</small></span>${n?`<span class="q">${n}</span>`:""}</button>`}).join("")||`<div class="sub">No perfume matches.</div>`}</div>
+  ${stkLegend()}<div class="pad" style="gap:12px 8px;padding-top:4px">${ps.map(p=>{const n=qtyOf(p.id),k=stk(p);return `<button type="button" class="pb ${k.c} ${n?"on":""} ${card.sug.has(p.id)?"sug":""}" data-pick="${esc(p.id)}" title="${esc(p.name)}">${k.badges}<span><b>${pad(p.code)}</b><small>${esc(p.name)}</small><small>${k.line}</small></span>${n?`<span class="q">${n}</span>`:""}</button>`}).join("")||`<div class="sub">No perfume matches.</div>`}</div>
   <div class="sel">${rows||`<div class="sub">Tap numbers above. Tap again for 2, 3 or more. Use "+1 free" for gifts.</div>`}</div>
   <div class="three" style="margin-top:10px"><label class="f"><span class="sub">Discount (QAR)</span><input id="cdisc" inputmode="decimal" value="${card.discount||""}"></label><label class="f"><span class="sub">Area</span><input id="carea" value="${esc(card.area)}"></label><label class="f"><span class="sub">Note</span><input id="cnote" value="${esc(card.note)}"></label></div>
   <div class="row" style="margin-top:10px"><span class="sub">Deliver:</span><button type="button" class="chip" data-dd="" aria-pressed="${!card.deliver}">Today</button><button type="button" class="chip" data-dd="${dayAdd(D.today,1)}" aria-pressed="${card.deliver===dayAdd(D.today,1)}">Tomorrow</button><input type="date" id="cdate" min="${D.today}" value="${esc(card.deliver)}" style="width:auto"></div>
@@ -894,7 +900,7 @@ function drawBatch(){
   <div class="two" style="margin-top:8px"><label class="f"><span><b>Total bottles made</b></span><input id="ptotal" inputmode="numeric" value="${esc(bat.total)}" placeholder="e.g. 80"></label><label class="f"><span class="sub">Day</span><input type="date" id="pday" value="${esc(bat.day)}"></label></div>
   ${total!=null?`<p class="${assigned===total?"":"warn"}" style="margin:6px 0 0">${assigned} of ${total} bottles given to perfumes${assigned<total?` · ${total-assigned} left to assign`:assigned>total?` · ${assigned-total} too many`:" ✓"}</p>`:""}
   <h3 style="margin:14px 0 6px">1 · Which perfumes</h3><input id="batq" type="search" placeholder="Type a number or name" value="${esc(bat.q)}" style="margin-bottom:8px">
-  <div class="pad">${ps.map(p=>{const s=bat.sel.get(p.id);return `<button type="button" class="pb ${s?"on":""}" data-bpick="${esc(p.id)}" title="${esc(p.name)}"><span><b>${pad(p.code)}</b><small>${esc(p.name)}</small><small>${p.ready_stock} ready</small></span>${s?`<span class="q">${s.n}</span>`:""}</button>`}).join("")}</div>
+  ${stkLegend()}<div class="pad" style="gap:12px 8px;padding-top:4px">${ps.map(p=>{const s=bat.sel.get(p.id),k=stk(p,p.ready_stock);return `<button type="button" class="pb ${k.c} ${s?"on":""}" data-bpick="${esc(p.id)}" title="${esc(p.name)}">${k.badges}<span><b>${pad(p.code)}</b><small>${esc(p.name)}</small><small>${k.line}</small></span>${s?`<span class="q">${s.n}</span>`:""}</button>`}).join("")}</div>
   <h3 style="margin:14px 0 6px">2 · Bottles and oil for each perfume</h3><div class="list">${rows||`<div class="sub">Tap the perfumes you made above. Tap again to add bottles.</div>`}</div>
   <h3 style="margin:14px 0 6px">3 · Alcohol</h3><div class="pgrid"><span class="sub">${(alcNow/1000).toLocaleString("en",{maximumFractionDigits:2})} L in stock</span>
    <label class="f"><span class="sub">Used (ml)</span><input id="pau" inputmode="decimal" value="${esc(bat.alcUsed)}" placeholder="0"></label><div class="f"><span class="sub">Left after (ml)</span><div class="leftbox" id="palLeft">${leftHtml(alcNow,au,"ml","alcohol")}</div></div></div>
@@ -1488,6 +1494,16 @@ table{background:#fff;border-radius:14px}
 .dlg h2{font-size:22px}
 .pb{border-radius:12px;background:#fff}.pb.on{background:var(--plum);border-color:var(--plum);color:#fff}.pb.on small{color:#fff}
 .pb.sug{border-color:var(--gold);background:var(--goldsoft)}
+.sk-ready{background:#fdf3c4!important;border-color:#e6c65a!important;color:#2a2118}.sk-fill{background:#f1e7f8!important;border-color:#b48ad0!important;color:#2a2118}
+.sk-oil{background:#e1f3f0!important;border-color:#5fb3a8!important;color:#1f3d39}.sk-out{background:#ecebe8!important;border-color:#d9d6d0!important;color:#9a968f}.sk-out b{opacity:.6}
+.pb.sug.sk-ready,.pb.sug.sk-fill,.pb.sug.sk-oil,.pb.sug.sk-out{box-shadow:0 0 0 3px var(--gold)}
+.pb.on.sk-ready,.pb.on.sk-fill,.pb.on.sk-oil,.pb.on.sk-out{background:var(--plum)!important;border-color:var(--plum)!important;color:#fff}.pb.on small{color:#fff!important}
+.bk{position:absolute;min-width:22px;height:20px;padding:0 6px;border-radius:10px;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:2px;box-shadow:0 1px 3px rgba(0,0,0,.25);line-height:1;white-space:nowrap;z-index:1}
+.bk svg{width:10px;height:12px}.bk-r{top:-8px;right:-7px;background:#d92d20}.bk-f{bottom:-8px;right:-7px;background:#6d3a8c}.bk-o{bottom:-8px;left:-7px;background:#2a8a7e}.bk-x{top:3px;right:5px;background:none;box-shadow:none;font-size:12px;color:inherit}
+.pb .q{top:-8px;left:-7px;right:auto;bottom:auto;z-index:2}
+.pb.sk-ready,.pb.sk-fill,.pb.sk-oil,.pb.sk-out{min-height:74px;padding:8px 4px 13px;border-width:1.5px}
+.pad:has(.bk){padding-bottom:12px!important}
+.sk-leg{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11.5px;color:var(--mute);margin:0 0 10px}.sk-leg span{display:inline-flex;align-items:center;gap:4px}.sk-leg i{width:14px;height:14px;border-radius:4px;display:inline-block;border:1.5px solid}
 .si{border-radius:12px;background:#fff}
 .step button{background:var(--goldsoft);border-color:#dfcdea;color:var(--ink)}
 .toast{background:var(--plum);border-radius:12px}
