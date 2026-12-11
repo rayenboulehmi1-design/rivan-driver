@@ -182,7 +182,8 @@ const first=c=>String(c&&(c.name||c.wa_name)||"").trim().split(/\s+/)[0]||"";
 const perf=id=>D.perfumes.find(p=>p.id===id);
 const cust=id=>D.customers.find(c=>c.id===id);
 const tpl=k=>(D.settings.templates&&D.settings.templates[k])||DEF_TPL[k];
-const fill=(k,c,o)=>tpl(k).replaceAll("{name}",first(c)).replaceAll("{items}",o?(o.items||[]).map(i=>"• "+pad(i.code)+" "+((perf(i.perfume_id)||{}).name_ar||i.name)+" × "+i.qty+(Number(i.unit_price)===0?" (هدية)":"")).join("\n"):"").replaceAll("{total}",o?String(Math.round(o.total)):"").replaceAll("{delivery}",o?dayAr(o.delivery_date):"اليوم");
+const REP_AR="هلا {name}، تم تأكيد استبدال عطرك من عطور ريفان:\n{items}\nبدون أي تكلفة عليك، والتوصيل مجاني.\nموعد التوصيل: {delivery}. بنتواصل معك قبل التوصيل إن شاء الله";
+const fill=(k,c,o)=>(k==="confirm"&&o&&o.kind==="replacement"?REP_AR:tpl(k)).replaceAll("{name}",first(c)).replaceAll("{items}",o?(o.items||[]).map(i=>"• "+pad(i.code)+" "+((perf(i.perfume_id)||{}).name_ar||i.name)+" × "+i.qty+(Number(i.unit_price)===0?(o.kind==="replacement"?" (استبدال)":" (هدية)"):"")).join("\n"):"").replaceAll("{total}",o?String(Math.round(o.total)):"").replaceAll("{delivery}",o?dayAr(o.delivery_date):"اليوم");
 const S=k=>Number(D.settings[k]??0);
 
 /* ---- Supabase through the viewer's connector ---- */
@@ -390,7 +391,8 @@ const LOC_MSG="مرحبا 🌸 ممكن ترسل لنا موقعك (Location) ه
 const LOC_EN="Hello 🌸 could you please send us your location here on WhatsApp so our driver can reach you easily? Thank you";
 const CONF_EN="Hi {name}, your Rivan Scents order is confirmed:\n{items}\nTotal: {total} QAR, free delivery.\nDelivery: {delivery}. We will contact you before delivery.";
 const dayEn=d=>{if(!d||d<=D.today)return"today";if(d===dayAdd(D.today,1))return"tomorrow";return new Date(d+"T12:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})};
-const fillEn=(c,o)=>((D.settings.templates&&D.settings.templates.confirm_en)||CONF_EN).replaceAll("{name}",first(c)||"there").replaceAll("{items}",o?(o.items||[]).map(i=>"• "+pad(i.code)+" "+i.name+" × "+i.qty+(Number(i.unit_price)===0?" (gift)":"")).join("\n"):"").replaceAll("{total}",o?String(Math.round(o.total)):"").replaceAll("{delivery}",o?dayEn(o.delivery_date):"today");
+const REP_EN="Hi {name}, your Rivan Scents replacement is confirmed:\n{items}\nNo charge to you, and delivery is free.\nDelivery: {delivery}. We will contact you before delivery.";
+const fillEn=(c,o)=>(o&&o.kind==="replacement"?REP_EN:((D.settings.templates&&D.settings.templates.confirm_en)||CONF_EN)).replaceAll("{name}",first(c)||"there").replaceAll("{items}",o?(o.items||[]).map(i=>"• "+pad(i.code)+" "+i.name+" × "+i.qty+(Number(i.unit_price)===0?(o.kind==="replacement"?" (replacement)":" (gift)"):"")).join("\n"):"").replaceAll("{total}",o?String(Math.round(o.total)):"").replaceAll("{delivery}",o?dayEn(o.delivery_date):"today");
 const langPair=(c,o,k,label)=>{const ar=k==="confirm"?fill("confirm",c,o):LOC_MSG,en=k==="confirm"?fillEn(c,o):LOC_EN,mk=a=>o?a.replace('<a class="wa"',`<a class="wa" data-mark="${o.id}|${k}"`):a;
   return `<span class="lpair"><span class="lpl">${label}</span>${mk(waBtn(c.phone,ar,"عربي"))}${mk(waBtn(c.phone,en,"English"))}</span>`};
 const markBtn=(c,o,k)=>langPair(c,o,k,k==="confirm"?"✓ Send confirmation":"📍 Ask location");
@@ -472,7 +474,7 @@ td{padding:7px 6px;border-bottom:1px solid #eee4f2;vertical-align:top}td .ar{dis
 <div class="two"><div class="box"><h4><span>Customer number</span><span>رقم العميل</span></h4><p class="ltr">+${esc(String(c.phone||"").replace(/^\+/,""))}</p></div>
 <div class="box"><h4><span>Location</span><span>الموقع</span></h4><p>${o.area?esc(o.area):""}${mapLink?`${o.area?"<br>":""}<span class="ltr" style="font-size:10px;word-break:break-all;color:#5b2a6e">${esc(mapLink)}</span>`:o.area?"":"—"}</p></div></div>
 <table><thead><tr><th><bdi>Perfume</bdi> · <bdi dir="rtl">العطر</bdi></th><th class="c">Qty<br>الكمية</th><th class="r">Price<br>السعر</th><th class="r">Total<br>المجموع</th></tr></thead><tbody>
-${items.map(i=>{const p=pf(i.perfume_id),free=Number(i.unit_price)===0;return `<tr><td><b>${pad(i.code??p.code)}</b> ${esc(i.name||p.name||"")}${p.brand?` <span style="color:#8a7a95">· ${esc(p.brand)}</span>`:""}${p.name_ar?`<span class="ar">${esc(p.name_ar)}</span>`:""}</td><td class="c">${i.qty}</td><td class="r">${free?"Free<br>مجاني":n(i.unit_price)}</td><td class="r">${free?"0":n(Number(i.qty)*Number(i.unit_price))}</td></tr>`}).join("")}
+${items.map(i=>{const p=pf(i.perfume_id),free=Number(i.unit_price)===0;return `<tr><td><b>${pad(i.code??p.code)}</b> ${esc(i.name||p.name||"")}${p.brand?` <span style="color:#8a7a95">· ${esc(p.brand)}</span>`:""}${p.name_ar?`<span class="ar">${esc(p.name_ar)}</span>`:""}</td><td class="c">${i.qty}</td><td class="r">${free?(o.kind==="replacement"?"Replacement<br>استبدال":"Free<br>مجاني"):n(i.unit_price)}</td><td class="r">${free?"0":n(Number(i.qty)*Number(i.unit_price))}</td></tr>`}).join("")}
 </tbody></table>
 <div class="tot">${disc>0?`<div><span><bdi>Subtotal</bdi> · <bdi dir="rtl">المجموع الفرعي</bdi></span><span>${n(sub)} QAR</span></div><div><span><bdi>Discount</bdi> · <bdi dir="rtl">خصم</bdi></span><span>− ${n(disc)} QAR</span></div>`:""}<div class="g"><span><bdi>Total</bdi> · <bdi dir="rtl">الإجمالي</bdi></span><span>${n(tot)} QAR</span></div></div>
 <div class="thanks"><div class="ar">شكراً لاختيارك ريفان سنتس، نتمنى أن ينال العطر إعجابك 🤍</div><div class="en">Thank you for choosing Rivan Scents. We hope you love your perfume.</div><div class="ig">Instagram: @rivanscentsqa</div></div>
@@ -492,7 +494,7 @@ function reschedForm(id){const o=D.orders.find(x=>x.id==id);if(!o)return;const c
   <label class="f">Or pick a date<input type="date" id="rsd" min="${D.today}" value="${esc(o.delivery_date&&o.delivery_date>=D.today?o.delivery_date:add(1))}"></label>
   <p class="sub" style="margin:8px 0 0">${o.driver_id?`The order moves to that day in ${esc(dName(o.driver_id))}'s app (under Upcoming until then) and he gets a notification.`:"Assign a driver so he sees it in his app."}</p>
   <div class="acts"><button class="btn pri" data-rsgo="${o.id}">Save new date</button></div>`)}
-function itemsLine(o){return(o.items||[]).map(i=>`${pad(i.code)} ${esc(i.name)} ×${i.qty}${Number(i.unit_price)===0?' <span class="pill g">free</span>':""}`).join(", ")}
+function itemsLine(o){return(o.items||[]).map(i=>`${pad(i.code)} ${esc(i.name)} ×${i.qty}${Number(i.unit_price)===0?(o.kind==="replacement"?' <span class="pill" style="background:#efe5f6;color:#5b2a6e">replacement</span>':' <span class="pill g">gift</span>'):""}`).join(", ")}
 const pidOf=k=>k.split("~")[0],isFree=k=>k.endsWith("~f");
 const qtyOf=id=>(card.sel.get(id)?.qty||0)+(card.sel.get(id+"~f")?.qty||0);
 function vOrders(){
