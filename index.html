@@ -138,6 +138,7 @@ const t=k=>T[lang][k]||k;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>n==null?"—":String(n).padStart(2,"0");
+const pname=i=>lang==="ar"&&i.name_ar?i.name_ar:i.name;
 const qar=n=>(Math.round((Number(n)||0)*100)/100).toLocaleString("en")+(lang==="ar"?" ر.ق":" QAR");
 const phoneFmt=p=>{p=String(p||"");return p.startsWith("974")?"+974 "+p.slice(3,7)+" "+p.slice(7):"+"+p};
 function toast(m){const e=$("#toast");e.textContent=m;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2600)}
@@ -192,7 +193,7 @@ function routePanel(todo){
   ${ids.map((id,i)=>{const o=todo.find(x=>x.id===id);return `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><b style="width:28px">${i+1}</b><div class="grow"><bdi dir="ltr">#${o.id}</bdi> · ${esc(o.area||"")} <span class="sub"><bdi class="ph" dir="ltr">${esc(phoneFmt(o.phone))}</bdi></span></div><button class="ib" type="button" data-a="rUp" data-id="${id}" ${i?"":"disabled"} aria-label="Up">▲</button><button class="ib" type="button" data-a="rDown" data-id="${id}" ${i<ids.length-1?"":"disabled"} aria-label="Down">▼</button></div>`}).join("")}
   <button class="btn pri big" type="button" data-a="routeSave" style="width:100%;margin-top:8px">${esc(t("saveRoute"))}</button></div>`}
 function itemsHtml(o,edit){
-  return `<ul class="items">${(o.items||[]).map(i=>{const b=form.lines?.[i.id]??i.qty;return `<li><b>${pad(i.code)}</b><span class="grow">${esc(i.name)}${Number(i.price)===0?' <span class="pill g">'+esc(t("gift"))+'</span>':""}</span>${edit?`<span class="step"><button type="button" data-q="${i.id}|-1" aria-label="−">−</button><span>${b}</span><button type="button" data-q="${i.id}|1" aria-label="+">+</button></span>`:`<span>×${i.qty}</span>`}</li>${edit&&b<i.qty?`<li class="sub">${i.qty-b} ${esc(t("backDriver"))}</li>`:""}`}).join("")}</ul>`;
+  return `<ul class="items">${(o.items||[]).map(i=>{const b=form.lines?.[i.id]??i.qty;return `<li><b>${pad(i.code)}</b><span class="grow">${esc(pname(i))}${Number(i.price)===0?' <span class="pill g">'+esc(t("gift"))+'</span>':""}</span>${edit?`<span class="step"><button type="button" data-q="${i.id}|-1" aria-label="−">−</button><span>${b}</span><button type="button" data-q="${i.id}|1" aria-label="+">+</button></span>`:`<span>×${i.qty}</span>`}</li>${edit&&b<i.qty?`<li class="sub">${i.qty-b} ${esc(t("backDriver"))}</li>`:""}`}).join("")}</ul>`;
 }
 const tm=x=>x?new Date(x).toLocaleTimeString(lang==="ar"?"ar":"en-GB",{hour:"2-digit",minute:"2-digit"}):"";
 const mins=x=>x?Math.max(0,Math.round((Date.now()-new Date(x))/60000)):0;
@@ -209,7 +210,7 @@ function card(o){
     ${Number(o.total)>0?`<div style="text-align:end"><div class="sub">${esc(t("collect"))}</div><div class="amt">${esc(qar(mode==="partial"?partTotal(o):o.total))}</div></div>`:""}</div>
   ${o.kind&&o.kind!=="sale"?`<div class="panel" style="background:#efe5f6;border-color:#cdb4de;margin:8px 0"><b>${esc(o.kind==="replacement"?t("kRep"):t("kPick"))}</b> <span class="sub">${esc(t("forOrder"))} <bdi dir="ltr">#${o.visit_for}</bdi></span>
     ${(o.note||"").includes("collect:")?`<div style="margin-top:4px">📥 ${esc(t("doCollect"))}: <b>${esc(o.note.split("collect:")[1].trim())}</b></div>`:""}
-    ${o.kind==="replacement"?`<div style="margin-top:4px">📦 ${esc(t("doBring"))}: <b>${esc((o.items||[]).map(i=>(i.code!=null?String(i.code).padStart(2,"0")+" ":"")+i.name+" ×"+i.qty).join(", "))}</b></div>`:""}
+    ${o.kind==="replacement"?`<div style="margin-top:4px">📦 ${esc(t("doBring"))}: <b>${esc((o.items||[]).map(i=>(i.code!=null?String(i.code).padStart(2,"0")+" ":"")+pname(i)+" ×"+i.qty).join(", "))}</b></div>`:""}
     ${Number(o.give_back)?`<div style="margin-top:4px;color:#b42318">💸 ${esc(t("doGive"))}: <b class="amt" style="font-size:18px">${esc(qar(o.give_back))}</b></div>`:""}</div>`:""}
   ${o.kind==="pickup"?"":itemsHtml(o,mode==="partial")}
   ${locLink?`<div><a class="loc" href="${esc(locLink)}" target="_blank" rel="noopener">📍 ${esc(t("location"))}</a>${o.location_at&&o.created_at&&o.location_at>o.created_at?` <span class="pill" style="background:#fde8c8;color:#8a4b00">${esc(t("locNew"))} ${esc(tm(o.location_at))}</span>`:""}</div>`:""}
