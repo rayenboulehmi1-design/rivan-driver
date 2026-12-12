@@ -766,6 +766,26 @@ function vSettings(){
 
 /* ---- dialogs ---- */
 const ov=$("#ov"),dlg=$("#dlg");
+/* While typing, update the page in place instead of rebuilding it, so the box being typed in is never replaced
+   (on iPhone a rebuilt box makes the keyboard jump back to letters after every digit). */
+let typing=false,typingT=null;
+function morphNode(o,n){
+  if(o.nodeType!==n.nodeType||o.nodeName!==n.nodeName||(o.nodeType===1&&(o.id||"")!==(n.id||""))){o.replaceWith(n);return}
+  if(o.nodeType===3||o.nodeType===8){if(o.nodeValue!==n.nodeValue)o.nodeValue=n.nodeValue;return}
+  if(o.nodeType!==1)return;
+  const live=o===document.activeElement;
+  for(const at of [...o.attributes])if(!n.hasAttribute(at.name))o.removeAttribute(at.name);
+  for(const at of [...n.attributes])if(o.getAttribute(at.name)!==at.value&&!(live&&at.name==="value"))o.setAttribute(at.name,at.value);
+  if((o.tagName==="INPUT"||o.tagName==="TEXTAREA")){if(!live&&o.value!==(n.value??""))o.value=n.value??"";return}
+  if(o.tagName==="SELECT"){morphKids(o,n);if(!live)o.value=n.value;return}
+  morphKids(o,n)}
+function morphKids(o,n){const ok=[...o.childNodes],nk=[...n.childNodes];
+  nk.forEach((c,i)=>{if(i<ok.length)morphNode(ok[i],c);else o.appendChild(c)});
+  for(let i=nk.length;i<ok.length;i++)ok[i].remove()}
+function morphTo(el,html){const t=document.createElement(el.tagName==="TBODY"?"tbody":"div");t.innerHTML=html;morphKids(el,t)}
+const ihSet=Object.getOwnPropertyDescriptor(Element.prototype,"innerHTML").set,ihGet=Object.getOwnPropertyDescriptor(Element.prototype,"innerHTML").get;
+[dlg,$("#view")].forEach(el=>{if(!el)return;Object.defineProperty(el,"innerHTML",{configurable:true,get(){return ihGet.call(this)},set(v){const a=document.activeElement;if(typing&&a&&this.contains(a)&&/^(INPUT|TEXTAREA)$/.test(a.tagName))morphTo(this,v);else ihSet.call(this,v)}})});
+document.addEventListener("input",e=>{if(!/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;typing=true;clearTimeout(typingT);typingT=setTimeout(()=>typing=false,0)},true);
 const open_=h=>{dlg.innerHTML=h;ov.classList.add("on")};
 const close=()=>{ov.classList.remove("on");dlg.innerHTML="";dc=null;clearInterval(dcTimer)};
 let card=null;
