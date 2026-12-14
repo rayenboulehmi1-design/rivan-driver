@@ -398,8 +398,30 @@ const langPair=(c,o,k,label)=>{const ar=k==="confirm"?fill("confirm",c,o):LOC_MS
 const markBtn=(c,o,k)=>langPair(c,o,k,k==="confirm"?"✓ Send confirmation":"📍 Ask location");
 const BILL_URL=o=>"https://rayenboulehmi1-design.github.io/rivan-driver/bill/?t="+o.bill_token;
 const billMsg=(o,ar,upd)=>ar?(upd?"تم تحديث طلبك ✅\nهذه فاتورتك المحدثة رقم #"+o.id+":\n":"هذه فاتورة طلبك من ريفان سنتس رقم #"+o.id+":\n")+BILL_URL(o)+"\nالإجمالي: "+Math.round(o.total)+" ريال\nشكراً لك 🤍":(upd?"Your order has been updated ✅\nHere is your updated bill #"+o.id+":\n":"Here is your Rivan Scents bill #"+o.id+":\n")+BILL_URL(o)+"\nTotal: "+Math.round(o.total)+" QAR\nThank you 🤍";
-const billPair=(o,upd)=>{const c=cust(o.customer_id);if(!c||!o.bill_token||!(o.items||[]).length)return"";
-  return `<span class="lpair"><span class="lpl">📤 ${upd?"Send updated bill":"Send bill"}</span>${waBtn(c.phone,billMsg(o,1,upd),"عربي")}${waBtn(c.phone,billMsg(o,0,upd),"English")}</span>`};
+const billPair=(o,upd)=>(o.items||[]).length?`<button class="btn wabtn" data-billpdf="${o.id}|${upd?1:0}">📄 ${upd?"Send updated bill PDF":"Send bill PDF"}</button>`:"";
+const loadJs=u=>new Promise((ok,no)=>{const e=document.createElement("script");e.src=u;e.onload=ok;e.onerror=()=>no(new Error("Could not load "+u));document.head.appendChild(e)});
+let pdfLibs=null;
+const pdfLibsLoad=()=>pdfLibs||(pdfLibs=Promise.all([window.html2canvas?0:loadJs("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"),window.jspdf?0:loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js")]).catch(e=>{pdfLibs=null;throw e}));
+async function billPdf(o,upd){await pdfLibsLoad();
+  const f=document.createElement("iframe");f.setAttribute("aria-hidden","true");f.style.cssText="position:fixed;left:-10000px;top:0;width:560px;height:800px;border:0;background:#fff";document.body.appendChild(f);
+  try{await new Promise(r=>{f.onload=r;f.srcdoc=billHTML(o,upd)});const d=f.contentDocument;d.body.style.padding="28px 30px";d.body.style.background="#fff";
+    if(d.fonts)await d.fonts.ready;await Promise.all([...d.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));
+    d.documentElement.style.height="auto";d.body.style.height="auto";const bh=Math.ceil(Math.max(...[...d.body.children].map(e=>e.getBoundingClientRect().bottom)))+28;
+    const cv=await html2canvas(d.body,{scale:2.5,backgroundColor:"#ffffff",width:560,height:bh,windowWidth:560,windowHeight:bh,useCORS:true,logging:false});
+    const pdf=new window.jspdf.jsPDF({unit:"mm",format:"a5",compress:true}),W=148,H=210,pp=Math.floor(cv.width*H/W);
+    for(let y=0,i=0;y<cv.height-20;y+=pp,i++){const c2=document.createElement("canvas");c2.width=cv.width;c2.height=Math.min(pp,cv.height-y);const g=c2.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c2.width,c2.height);g.drawImage(cv,0,-y);
+      if(i)pdf.addPage();pdf.addImage(c2.toDataURL("image/jpeg",.9),"JPEG",0,0,W,c2.height*W/cv.width)}
+    return new File([pdf.output("blob")],`Rivan-Scents-Bill-${o.id}${upd?"-updated":""}.pdf`,{type:"application/pdf"})}
+  finally{f.remove()}}
+let billFile=null;
+async function sendBillPdf(id,upd){const o=D.orders.find(x=>x.id==id);if(!o)return;const c=cust(o.customer_id)||{phone:""};
+  open_(`<h2>📄 Bill #${o.id}${upd?" (updated)":""}</h2><p class="sub">Making the PDF…</p>`);
+  try{billFile=await billPdf(o,upd)}catch(er){open_(`<h2>📄 Bill #${o.id}</h2><p>Could not make the PDF: ${esc(er.message||String(er))}</p><div class="acts"><button class="btn" data-act="close">Close</button></div>`);return}
+  const share=!!(navigator.canShare&&navigator.canShare({files:[billFile]}));
+  open_(`<div class="row"><h2 class="grow">📄 Bill #${o.id}${upd?" (updated)":""} is ready</h2><button class="btn" data-act="close">Close</button></div>
+  <p>Customer: <b dir="ltr">${esc(fmtPhone?fmtPhone(c.phone):"+"+c.phone)}</b></p>
+  <div class="acts" style="flex-wrap:wrap">${share?`<button class="btn pri" data-billshare="1">📤 Send PDF on WhatsApp</button>`:""}<button class="btn${share?"":" pri"}" data-billsave="1">⬇ Download PDF</button>${waBtn(c.phone,"","Open chat")}</div>
+  <p class="sub" style="margin:8px 0 0">${share?"Tap <b>Send PDF on WhatsApp</b>, choose WhatsApp, then pick this customer's chat.":"Download the PDF, open the chat, then attach the file (📎 → Document)."}</p>`)}
 const isOpenO=o=>!!o&&["confirmed","on_the_way"].includes(o.status);
 function latestOrd(c){return D.orders.filter(o=>o.customer_id===c.id&&o.status!=="cancelled").sort((a,b)=>b.created_at.localeCompare(a.created_at))[0]||null}
 function chatState(c){
@@ -455,7 +477,7 @@ function vChats(){
 const DRVS=()=>(D&&D.drivers)||[],ACT_DRV=()=>DRVS().filter(x=>x.active),dName=id=>(DRVS().find(x=>x.id==id)||{}).name||"";
 function assignRow(o){const ds=ACT_DRV();if(!ds.length)return "";return `<div class="row asg" style="margin-top:8px;gap:6px"><span class="sub">Driver:</span>${ds.map(x=>`<button type="button" class="chip" data-asg="${o.id}|${x.id}" aria-pressed="${o.driver_id==x.id}">${esc(x.name)}</button>`).join("")}${o.driver_id?"":` <span class="pill r">Not assigned</span>`}</div>`}
 function lastOrd(c){const os=D.orders.filter(o=>o.customer_id===c.id&&o.status!=="cancelled").sort((a,b)=>b.created_at.localeCompare(a.created_at));const o=os[0];return o&&(!c.last_in_at||o.created_at>=c.last_in_at)?o:null}
-function billHTML(o){const c=cust(o.customer_id)||{phone:""},loc=o.location||c.location||"",pf=id=>D.perfumes.find(p=>p.id===id)||{};
+function billHTML(o,upd){const c=cust(o.customer_id)||{phone:""},loc=o.location||c.location||"",pf=id=>D.perfumes.find(p=>p.id===id)||{};
   const logo=(document.querySelector("#bglogo img")||{}).src||"",dt=d=>d?new Date(String(d).length===10?d+"T12:00":d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Qatar"}):"";
   const items=(o.items||[]).filter(i=>Number(i.qty)>0),sub=items.reduce((a,i)=>a+Number(i.qty)*Number(i.unit_price),0),tot=Number(o.total)||sub,disc=Math.max(sub-tot,0);
   const mapLink=loc?(/^https?:/.test(loc)?loc:"https://maps.google.com/?q="+encodeURIComponent(loc)):"";
@@ -472,10 +494,11 @@ td{padding:7px 6px;border-bottom:1px solid #eee4f2;vertical-align:top}td .ar{dis
 .tot{margin-top:8px;margin-left:auto;width:62%}.tot div{display:flex;justify-content:space-between;padding:4px 6px}.tot .g{background:#f3ecf7;border-radius:8px;font-size:15px;font-weight:700;color:#5b2a6e;padding:8px 8px}
 .thanks{margin-top:14px;text-align:center;border-top:1px dashed #cdbfd6;padding-top:10px}.thanks .ar{direction:rtl;font-size:14px;font-weight:600;color:#5b2a6e}.thanks .en{color:#6b5c75;margin-top:2px}.ig{margin-top:6px;font-weight:700;color:#5b2a6e}
 .test{color:#b42318;font-weight:700;border:2px solid #b42318;display:inline-block;padding:1px 6px;border-radius:6px}
+.upd{margin:10px 0 0;background:#fdf3c4;border:1px solid #e6c65a;border-radius:8px;padding:6px 9px;font-size:12px}
 </style></head><body>
 <div class="top">${logo?`<img src="${logo}" alt="">`:""}<div class="brand"><b>RIVAN SCENTS</b><div>ريفان سنتس · Doha, Qatar</div></div>
 <div class="no"><b><bdi>Bill #${o.id}</bdi> · <bdi dir="rtl">فاتورة</bdi></b>${o.is_test?` <span class="test">TEST</span>`:""}<div><bdi>Date</bdi> · <bdi dir="rtl">التاريخ</bdi> <bdi dir="ltr">${dt(o.created_at)}</bdi></div>${o.delivery_date?`<div><bdi>Delivery</bdi> · <bdi dir="rtl">التوصيل</bdi> <bdi dir="ltr">${dt(o.delivery_date)}</bdi></div>`:""}</div></div>
-<div class="two"><div class="box"><h4><span>Customer number</span><span>رقم العميل</span></h4><p class="ltr">+${esc(String(c.phone||"").replace(/^\+/,""))}</p></div>
+${upd?`<div class="upd"><bdi>Updated bill</bdi> · <bdi dir="rtl">فاتورة محدثة</bdi> · <bdi dir="ltr">${dt(new Date().toISOString())}</bdi></div>`:""}<div class="two"><div class="box"><h4><span>Customer number</span><span>رقم العميل</span></h4><p class="ltr">+${esc(String(c.phone||"").replace(/^\+/,""))}</p></div>
 <div class="box"><h4><span>Location</span><span>الموقع</span></h4><p>${o.area?esc(o.area):""}${mapLink?`${o.area?"<br>":""}<span class="ltr" style="font-size:10px;word-break:break-all;color:#5b2a6e">${esc(mapLink)}</span>`:o.area?"":"—"}</p></div></div>
 <table><thead><tr><th><bdi>Perfume</bdi> · <bdi dir="rtl">العطر</bdi></th><th class="c">Qty<br>الكمية</th><th class="r">Price<br>السعر</th><th class="r">Total<br>المجموع</th></tr></thead><tbody>
 ${items.map(i=>{const p=pf(i.perfume_id),free=Number(i.unit_price)===0;return `<tr><td><b>${pad(i.code??p.code)}</b> ${esc(i.name||p.name||"")}${p.brand?` <span style="color:#8a7a95">· ${esc(p.brand)}</span>`:""}${p.name_ar?`<span class="ar">${esc(p.name_ar)}</span>`:""}</td><td class="c">${i.qty}</td><td class="r">${free?(o.kind==="replacement"?"Replacement<br>استبدال":"Free<br>مجاني"):n(i.unit_price)}</td><td class="r">${free?"0":n(Number(i.qty)*Number(i.unit_price))}</td></tr>`}).join("")}
@@ -1222,6 +1245,9 @@ document.addEventListener("click",async e=>{
   if(d.dchat){dcOpen(d.dchat);return}
   if(d.cashrx){cashRx(d.cashrx);return}
   if(d.bill){printBill(d.bill);return}
+  if(d.billpdf){const[i,u]=d.billpdf.split("|");sendBillPdf(i,u==="1");return}
+  if(d.billshare){if(billFile)navigator.share({files:[billFile],title:billFile.name}).catch(er=>{if(er&&er.name!=="AbortError")toast("Sharing didn't work. Use Download PDF instead.")});return}
+  if(d.billsave){if(!billFile)return;const a=document.createElement("a");a.href=URL.createObjectURL(billFile);a.download=billFile.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);return}
   if(d.resched){reschedForm(d.resched);return}
   if(d.rsd){const i=$("#rsd");if(i)i.value=d.rsd;dlg.querySelectorAll("[data-rsd]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.rsd===d.rsd));return}
   if(d.rsgo){const v=($("#rsd")||{}).value;if(!v)return toast("Pick a date");if(busy)return;busy=true;try{await apiFn("crm_reschedule",{order_id:Number(d.rsgo),date:v});close();toast(`Order #${d.rsgo} moved to ${dayLabel(v)}`);busy=false;await load()}catch(er){toast(errMsg(er))}finally{busy=false}return}
@@ -1367,7 +1393,7 @@ document.addEventListener("click",async e=>{
         if(dup&&btn&&btn.dataset.dupok!==String(dup.id)){btn.dataset.dupok=String(dup.id);btn.textContent="Same as order #"+dup.id+". Tap again to add it anyway";toast("This customer already has open order #"+dup.id+" with the same perfumes");break}}
       const r=await act(editing?"update_order":"confirm_order",editing?{...args,order_id:editing.id}:args,editing?"Order updated":"Order confirmed");
       if(r){if(editing){const o=D.orders.find(x=>x.id===editing.id);
-          open_(`<h2>Order #${editing.id} updated</h2><p>${o?itemsLine(o):""}</p><p class="tot"><span>Total</span><span>${o?qar(o.total):""}</span></p><p class="sub" style="margin:0 0 6px">Send the customer the new bill:</p><div class="acts">${o?billPair(o,1):""}<button class="btn" data-act="close">Done</button></div>`);break}const o=D.orders.find(x=>x.id===r.order_id);
+          open_(`<h2>Order #${editing.id} updated</h2><p>${o?itemsLine(o):""}</p><p class="tot"><span>Total</span><span>${o?qar(o.total):""}</span></p><p class="sub" style="margin:0 0 6px">Send the customer the new bill as a PDF:</p><div class="acts">${o?billPair(o,1):""}<button class="btn" data-act="close">Done</button></div>`);break}const o=D.orders.find(x=>x.id===r.order_id);
         open_(`<h2>Order #${r.order_id} confirmed</h2><p>${o?itemsLine(o):""}</p><p class="tot"><span>Total</span><span>${o?qar(o.total):""}</span></p><div class="acts">${o?markBtn(c,o,"confirm"):""}<button class="btn" data-act="close">Done</button></div>`)}
       break}
   }
@@ -1536,7 +1562,7 @@ table{background:#fff;border-radius:14px}
 .pb .q{top:-8px;left:-7px;right:auto;bottom:auto;z-index:2}
 .pb.sk-ready,.pb.sk-fill,.pb.sk-oil,.pb.sk-out{min-height:74px;padding:8px 4px 13px;border-width:1.5px}
 .pad:has(.bk){padding-bottom:12px!important}
-.lpair{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;border:1.5px solid #bfe3c9;background:#f0faf3;border-radius:14px;padding:5px 6px 5px 10px}.lpair .lpl{font-size:13px;font-weight:700;color:#1f6b3a;margin-right:2px}.lpair .wa{padding:8px 12px;min-height:0}
+.btn.wabtn{background:#1f9d55;color:#fff;border-color:#1f9d55}.lpair{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;border:1.5px solid #bfe3c9;background:#f0faf3;border-radius:14px;padding:5px 6px 5px 10px}.lpair .lpl{font-size:13px;font-weight:700;color:#1f6b3a;margin-right:2px}.lpair .wa{padding:8px 12px;min-height:0}
 .sk-leg{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11.5px;color:var(--mute);margin:0 0 10px}.sk-leg span{display:inline-flex;align-items:center;gap:4px}.sk-leg i{width:14px;height:14px;border-radius:4px;display:inline-block;border:1.5px solid}
 .si{border-radius:12px;background:#fff}
 .step button{background:var(--goldsoft);border-color:#dfcdea;color:var(--ink)}
