@@ -329,6 +329,9 @@ document.addEventListener("change",async e=>{
   try{busy=true;toast("…");const d=await shrink(e.target.files[0]);await api({do:"proof",order_id:open,img:d});form.proof=d;busy=false;render();toast(t("uploaded"))}
   catch(err){busy=false;toast(err.message)}
 });
+const BUILD="d20";
+async function checkUpdate(){try{const r=await fetch("./index.html?v="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="([^"]+)"/);if(m&&m[1]!==BUILD)location.reload()}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});setInterval(checkUpdate,10*60*1000);
 let showDone=false;
 document.addEventListener("click",e=>{const b=e.target.closest("[data-showdone]");if(!b)return;e.stopPropagation();showDone=true;const d=document.getElementById("donel");
   if(!d){toast(lang==="ar"?"لا توجد طلبات منتهية اليوم بعد":"No finished orders today yet");return}d.open=true;d.scrollIntoView({behavior:"smooth",block:"start"})},true);
