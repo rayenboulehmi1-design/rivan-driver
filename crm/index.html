@@ -226,6 +226,14 @@ function loginView(msg){const v=$("#view");$("#st").textContent="Locked";
   <form id="lgf"><input id="lgp" type="password" autocomplete="current-password" placeholder="Password" required style="text-align:center;margin:8px 0"><button class="btn pri" style="width:100%">Open</button></form>
   ${msg?`<p class="danger" style="margin:10px 0 0">${esc(msg)}</p>`:""}</div>`;
   $("#lgf").onsubmit=async e=>{e.preventDefault();PW=$("#lgp").value;try{const r=await call({kind:"login"});ROLE=r.role;try{localStorage.setItem("rc_pw",PW);localStorage.setItem("rc_role",ROLE)}catch(er){}start()}catch(er){if(PW)loginView(er.message)}}}
+function resetView(tok,msg){const v=$("#view");$("#st").textContent="New admin password";
+  v.innerHTML=`<div class="card" style="max-width:380px;margin:10vh auto 0;text-align:center"><h2 style="margin-top:0">🔑 New admin password</h2><p class="sub">Type the new admin password twice. Use at least 6 characters. This link works once.</p>
+  <form id="rsf"><input id="rp1" type="password" autocomplete="new-password" placeholder="New password" required minlength="6" style="text-align:center;margin:8px 0"><input id="rp2" type="password" autocomplete="new-password" placeholder="Same password again" required minlength="6" style="text-align:center;margin:0 0 8px"><button class="btn pri" style="width:100%">Save new password</button></form>
+  ${msg?`<p class="danger" style="margin:10px 0 0">${esc(msg)}</p>`:""}</div>`;
+  $("#rsf").onsubmit=async e=>{e.preventDefault();const a=$("#rp1").value,b=$("#rp2").value;if(a!==b){resetView(tok,"The two passwords are not the same.");return}
+    try{const r=await fetch(APP,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"pw_reset",token:tok,new_pw:a})});const j=await r.json();if(j.error)throw new Error(j.error);
+      history.replaceState(null,"",location.pathname);try{localStorage.removeItem("rc_pw");localStorage.removeItem("rc_role")}catch(er){}PW="";loginView();toast("✅ New admin password saved. Log in with it now.")}
+    catch(er){resetView(tok,er.message||"Something went wrong")}}}
 function start(){document.body.classList.toggle("vo",ROLE==="viewer");$("#vob").hidden=ROLE!=="viewer";if(typeof markBell==="function")markBell();load()}
 const hm=t=>t?new Date(t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Qatar"}):"";
 const EVN={rescheduled:"📅 Rescheduled",updated:"Perfumes changed",location:"New location",handed:"Handed to driver",accepted:"Driver accepted",heading:"Heading",call:"Called",whatsapp:"WhatsApp",answered:"Answered",no_answer:"No answer",arrived:"Arrived",delivered:"Delivered",partial:"Part bought",no_show:"Didn't pick up",tomorrow:"Moved to tomorrow"};
@@ -1473,7 +1481,7 @@ const hdr=$("#top"),setHH=()=>document.documentElement.style.setProperty("--hh",
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&D&&!busy)load()});
 setInterval(()=>{if(document.visibilityState==="visible"&&!ov.classList.contains("on")&&!busy&&tab!=="settings")load()},20000);
 
-(()=>{if(PW)start();else loginView();
+(()=>{const RT=new URLSearchParams(location.search).get("reset");if(RT){resetView(RT);}else if(PW)start();else loginView();
   if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});})();
 }
 </script>
