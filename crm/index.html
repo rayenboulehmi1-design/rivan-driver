@@ -251,6 +251,9 @@ function notifyDiff(prev,next){if(!prev)return;const msgs=[];
   const pe=new Map(prev.orders.map(o=>[o.id,(o.events||[]).length]));
   next.orders.forEach(o=>{const ev=o.events||[],n=pe.has(o.id)?pe.get(o.id):ev.length;ev.slice(n).forEach(e=>{if(EVA[e.k])msgs.push(EVA[e.k]+" · #"+o.id)})});
   const pdu=new Map(((prev.driver_chat)||[]).map(x=>[x.driver_id,Number(x.unread||0)]));((next.driver_chat)||[]).forEach(x=>{if(Number(x.unread)>(pdu.get(x.driver_id)||0)&&!(dc&&dc.id==x.driver_id))msgs.push("💬 Driver "+x.name+": "+String((x.last||{}).body||"").slice(0,60))});
+  const pa=new Map((prev.stock_alerts||[]).map(a=>[a.id,!!a.ready])),nr={},pnm=id=>(next.perfumes.find(p=>p.id===id)||{}).name||"A perfume";
+  (next.stock_alerts||[]).forEach(a=>{if(a.ready&&pa.get(a.id)!==true)nr[a.perfume_id]=(nr[a.perfume_id]||0)+1;else if(!a.ready&&!pa.has(a.id))msgs.push("🔔 "+a.name+" is waiting for "+pnm(a.perfume_id))});
+  Object.keys(nr).forEach(id=>msgs.unshift("✅ "+pnm(id)+" is ready: "+nr[id]+(nr[id]===1?" person is":" people are")+" waiting, contact them"));
   if(!msgs.length)return;chime();toast(msgs.slice(0,3).join(" · ")+(msgs.length>3?` +${msgs.length-3}`:""));
   try{if(document.hidden&&window.Notification&&Notification.permission==="granted")new Notification("Rivan Scents",{body:msgs.join("\n"),tag:"rc-live"})}catch(e){}}
 async function load(){
@@ -301,7 +304,7 @@ function render(){
   if(!D)return;const s=stats();
   $("#kp").innerHTML=`<div><b>${s.unread}</b><span>new chats</span></div><div><b>${s.spotted}</b><span>orders spotted</span></div><div><b>${s.open}</b><span>to deliver</span></div><div><b>${qar(s.profit)}</b><span>profit this month</span></div>`;
   const al=alerts().length,td=todo().length;
-  const T=[["today","Today",0],["chats","Chats",s.unread+s.spotted+drvUnread()],["orders","Orders",0],["stock","Stock",al],["money","Money",0],["more","More",0]];
+  const T=[["today","Today",(D.stock_alerts||[]).length],["chats","Chats",s.unread+s.spotted+drvUnread()],["orders","Orders",0],["stock","Stock",al],["money","Money",0],["more","More",0]];
   const sel=k=>k===tab||(k==="more"&&["catalog","customers","settings","more"].includes(tab));
   $("#tabs").innerHTML=T.map(([k,l,n])=>`<button role="tab" data-tab="${k}" aria-selected="${sel(k)}">${ICON[k]}<span>${l}</span>${n?`<i>${n}</i>`:""}</button>`).join("");
   const a=document.activeElement,keep=a&&a.id?{id:a.id,pos:a.selectionStart}:null;
@@ -359,6 +362,16 @@ function orderRow(o,showDay){const c=cust(o.customer_id)||{phone:""};const loc=o
     <div class="sub" style="margin-top:4px">${[o.driver_id?"🚚 "+esc(dName(o.driver_id)):"",o.route_seq!=null?"🗺 Stop "+o.route_seq:"",loc?"📍 Location received":"📍 No location yet",o.confirm_sent_at?"✓ Confirmation sent":""].filter(Boolean).join(" · ")}</div>
     <div style="margin-top:6px">${ordStat(o)}</div></div>
     ${waBtn(c.phone,"","WhatsApp")}</div>`}
+/* people who asked the website to tell them when a perfume is back */
+const SITE="https://rivanscents.pages.dev/";
+const waits=ok=>(D.stock_alerts||[]).filter(a=>!!a.ready===ok&&perf(a.perfume_id));
+const backMsg=(a,ar)=>{const p=perf(a.perfume_id),n=String(a.name||"").trim().split(/\s+/)[0],u=p.code==null?SITE:SITE+"#"+p.code;
+  return ar?`السلام عليكم ${n}، عطر ${p.name_ar||p.name} توفر الحين في عطور ريفان 🤍\nتحبون نجهز لكم واحد؟\n${u}`:`Hi ${n}, ${p.name} is back in stock at Rivan Scents 🤍\nWould you like us to prepare one for you?\n${u}`};
+const people=n=>n+(n===1?" person":" people");
+function waitTile(){const rd=waits(true),wt=waits(false),by={};wt.forEach(a=>(by[a.perfume_id]=by[a.perfume_id]||[]).push(a));
+  const pn=id=>{const p=perf(id);return `${pad(p.code)} ${esc(p.name)}`},when=a=>nice(new Date(a.at).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"}));
+  return (rd.length?`<div class="tile y" id="w-ready"><h2>✅ Ready: contact ${people(rd.length)} <small>they asked on the website</small></h2>${rd.map(a=>`<div class="ti-row"><div class="grow"><b>${esc(a.name)}</b> <span class="pill g">${pn(a.perfume_id)}</span><div class="sub">${esc(fmtPhone(a.phone))} · asked ${when(a)}</div></div>${waBtn(a.phone,backMsg(a,a.lang!=="en"),"Tell them")}<button class="btn" data-wdone="${a.id}">Done</button></div>`).join("")}</div>`:"")
+  +(wt.length?`<div class="tile r" id="w-wait"><h2>🔔 ${people(wt.length)} waiting <small>out of stock on the website</small></h2>${Object.keys(by).sort((x,y)=>by[y].length-by[x].length).map(id=>`<div class="ti-row"><div class="grow"><b>${pn(id)}</b> <span class="pill r">${by[id].length} waiting</span>${by[id].map(a=>`<div class="sub">${esc(a.name)} · ${esc(fmtPhone(a.phone))} · ${when(a)} <button class="linkbtn" data-wdone="${a.id}">Remove</button></div>`).join("")}</div></div>`).join("")}<p class="sub" style="margin:8px 0 10px">When you record the mix, you will be told to contact them.</p><button class="btn" data-act="batch">Production</button></div>`:"")}
 function vToday(){
   const t=D.today,spot=D.customers.filter(c=>c.suggestion&&((c.suggestion.items||[]).length||c.suggestion.screenshot));
   const open=openOrders(),now=open.filter(o=>dueDay(o)<=t),later=open.filter(o=>dueDay(o)>t).sort((a,b)=>dueDay(a).localeCompare(dueDay(b)));
@@ -372,6 +385,7 @@ function vToday(){
     dn=D.orders.filter(o=>o.driver_at&&new Date(o.driver_at).toLocaleDateString("en-CA",{timeZone:"Asia/Qatar"})===D.today&&["delivered","partial"].includes(o.driver_result)).length;
     const heads=[...new Set(due.map(o=>o.driver_id||0))].map(id=>{const hd=due.filter(o=>(o.driver_id||0)===id&&o.heading_at).sort((a,b)=>b.heading_at.localeCompare(a.heading_at))[0];if(!hd)return "";const hmin=Math.round((Date.now()-new Date(hd.heading_at))/60000);return `<p style="margin:0 0 6px" class="${hmin>45?"danger":""}">${id?`<b>${esc(dName(id))}</b>: h`:"H"}eading to <b>#${hd.id}</b>${hd.area?" ("+esc(hd.area)+")":""} since ${hm(hd.heading_at)} · <b>${hmin} min</b>${hmin>45?" ⚠️ taking long":""}</p>`}).join("")+[...new Set(due.map(o=>o.driver_id||0))].filter(Boolean).map(id=>{const r=due.filter(o=>o.driver_id===id).sort((a,b)=>(a.route_seq??999)-(b.route_seq??999)||a.id-b.id);if(r.length<2)return "";return `<p class="sub" style="margin:0 0 8px">🗺 <b>${esc(dName(id))}</b>: ${r.some(o=>o.route_seq==null)?"hasn't set his route yet":r.map(o=>`${o.route_seq}. #${o.id}${o.area?" "+esc(o.area):""}`).join(" → ")}</p>`}).join(""),un=ACT_DRV().length?due.filter(o=>!o.driver_id).length:0;
     return due.length||dn?`<div class="tile" style="padding:12px 14px"><h2 style="font-size:17px;margin:0 0 8px">🚚 Drivers now</h2>${un?`<p style="margin:0 0 8px" class="danger">⚠️ <b>${un} order${un===1?"":"s"} not assigned</b> to a driver. <button class="linkbtn" data-of-go="open">Assign</button></p>`:""}${heads}<div class="mini"><div><b>${wait}</b><span>waiting for pickup</span></div><div><b>${way}</b><span>on the way</span></div><div><b>${dn}</b><span>delivered today</span></div></div></div>`:""})()}
+  ${waitTile()}
   ${cashCard()}
   <div class="qgrid">${qa("newOrderPick","plus","New order","main")}${qa("driverDay","truck","Driver day")}${rawMissing().length?qa("batch","flask","🔒 Production","locked"):qa("batch","flask","Production")}${qa("scanBill","scan","Scan bill")}</div>
   ${(D.holds||[]).length?`<div class="tile y"><h2>With the driver <small>${D.holds.reduce((a,h)=>a+h.qty,0)} bottles</small></h2>${D.holds.slice(0,4).map(h=>`<div class="ti-row"><div class="grow"><b>${esc(h.perfume)} ×${h.qty}</b><div class="sub">${h.reason==="returned"?"Returned by customer":"Not picked up"} · since ${nice(h.day)}${h.phone?" · "+esc(fmtPhone(h.phone)):""}</div></div></div>`).join("")}${D.holds.length>4?`<p class="sub">and ${D.holds.length-4} more</p>`:""}<button class="btn gold" data-act="receive">Driver gave them back</button></div>`:""}
@@ -1254,6 +1268,7 @@ document.addEventListener("click",async e=>{
   if(d.billpr){const f=$("#billf");try{f.contentWindow.focus();f.contentWindow.print()}catch(er){toast("Printing is blocked here. Tap Download and print the file.")}return}
   if(d.billdl){const o=D.orders.find(x=>x.id==d.billdl);if(!o)return;const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([billHTML(o)],{type:"text/html"}));a.download=`Rivan-Scents-bill-${o.id}.html`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);return}
   if(d.mixp){mx={mode:"mix",vals:{},q:"",only:d.mixp};drawMix();ov.classList.add("on");dlg.scrollTop=0;setTimeout(()=>{const i=dlg.querySelector(`[data-mxa="${d.mixp}"]`);i&&i.focus()},50);return}
+  if(d.wdone){act("alert_done",{id:+d.wdone},"Done");return}
   if(d.dismiss){act("dismiss_suggestion",{customer_id:d.dismiss},"Cleared");return}
   if(d.editc){custForm(cust(d.editc));return}
   if(d.perf){perfForm(perf(d.perf));return}
