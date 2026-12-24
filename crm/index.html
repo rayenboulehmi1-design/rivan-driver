@@ -382,7 +382,7 @@ function orderRow(o,showDay){const c=cust(o.customer_id)||{phone:""};const loc=o
     <div style="margin-top:6px">${ordStat(o)}</div></div>
     ${waBtn(c.phone,"","WhatsApp")}</div>`}
 /* people who asked the website to tell them when a perfume is back */
-const SITE="https://rivanscents.pages.dev/";
+const SITE="https://rivanscents.com/";
 const waits=ok=>(D.stock_alerts||[]).filter(a=>!!a.ready===ok&&perf(a.perfume_id));
 const backMsg=(a,ar)=>{const p=perf(a.perfume_id),n=String(a.name||"").trim().split(/\s+/)[0],u=p.code==null?SITE:SITE+"#"+p.code;
   return ar?`السلام عليكم ${n}، عطر ${p.name_ar||p.name} توفر الحين في عطور ريفان 🤍\nتحبون نجهز لكم واحد؟\n${u}`:`Hi ${n}, ${p.name} is back in stock at Rivan Scents 🤍\nWould you like us to prepare one for you?\n${u}`};
