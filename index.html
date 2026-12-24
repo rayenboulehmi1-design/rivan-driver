@@ -109,7 +109,7 @@ const API = "https://odikbdiciiivncabqyeo.supabase.co/functions/v1/driver-api";
 const T = {
   en:{repl:"Replacement",gift:"Gift",test:"TEST",min:"min",upcoming:"Upcoming deliveries",upcomingSub:"Not for today. They move to Today on their day.",ordersN:"orders",order1:"order",tomorrowD:"Tomorrow",moved:"Date changed",ordersW:"cash orders",earned:"My pay",lastPay:"Last paid",withMeS:"With me",deposited:"Deposited",withMe:"Cash with me",withMeSub:"Cash from delivered orders not handed to the office yet",lastHand:"Last handed to office",todayW:"Today",monthW:"This month",delivW:"Orders delivered",
   chatT:"Chat with Rivan Scents",chatPh:"Write a message",send:"Send",chatEmpty:"No messages yet. Write to the office here.",chatNew:"New message from the office",seen:"seen",
-  title:"Driver",pin:"Enter your 4-digit PIN",open:"Open",wrong:"Wrong PIN",today:"Today's deliveries",todo:"to deliver",done:"done today",cash:"QAR collected",
+  title:"Driver",pin:"Enter your PIN",open:"Open",wrong:"Wrong PIN",today:"Today's deliveries",todo:"to deliver",done:"done today",cash:"QAR collected",
     noOrders:"No orders to deliver right now. New ones appear here by themselves.",taken:"I took it",onway:"On the way",confirmed:"Waiting for pickup",
     delivered:"Delivered",partial:"Part bought",noshow:"Didn't pick up",tomorrow:"Tomorrow",call:"Call",wa:"WhatsApp",collect:"Collect",area:"Area of delivery",
     areaPh:"e.g. Al Wakra, Street 210",pay:"Payment",cashB:"Cash",transfer:"Transfer",upload:"Upload transfer picture",uploaded:"Picture uploaded",confirm:"Confirm",cancel:"Back",
@@ -120,7 +120,7 @@ const T = {
     arrived:"📍 I arrived",ev_call:"Called",ev_whatsapp:"WhatsApp",ev_answered:"Answered",ev_no_answer:"No answer",ev_arrived:"Arrived",ev_heading:"Heading",next:"Next",route:"My route",routeHelp:"Put your orders in the order you will deliver them: first at the top.",saveRoute:"Save my route",changeRoute:"Change",stop:"Stop",routeFirst:"Save your route first",accept:"✅ Order accepted",changed:"✏️ Perfumes changed for order",kRep:"🔁 Replacement",kPick:"↩️ Pick up return",doCollect:"Collect from the customer",doGive:"Give back to the customer",doBring:"Bring",forOrder:"for order",done2:"✅ Done",nOn:"🔔 Notifications on for this phone",nBlocked:"Notifications are blocked. Allow them for this app in your phone settings.",nIos:"On iPhone: tap Share, then Add to Home Screen, open the app from the home screen and tap 🔔 again.",nNo:"This phone's browser can't receive notifications. Use Chrome or Safari.",locNew:"🔄 New location sent",locToast:"New location for order",ev_location:"New location",accepted:"✅ Accepted at",handed:"Handed to you at",ev_accepted:"Accepted",ev_handed:"Handed over"},
   ar:{repl:"استبدال",gift:"هدية",test:"تجربة",min:"دقيقة",upcoming:"توصيلات قادمة",upcomingSub:"ليست لليوم. تنتقل إلى اليوم في موعدها.",ordersN:"طلبات",order1:"طلب",tomorrowD:"غداً",moved:"تم تغيير الموعد",ordersW:"طلبات كاش",earned:"أجري",lastPay:"آخر دفعة لي",withMeS:"معي",deposited:"تم الإيداع",withMe:"الكاش معي",withMeSub:"كاش الطلبات المسلّمة ولم يُسلَّم للمكتب بعد",lastHand:"آخر تسليم للمكتب",todayW:"اليوم",monthW:"هذا الشهر",delivW:"طلبات تم توصيلها",
   chatT:"محادثة مع ريفان سنتس",chatPh:"اكتب رسالة",send:"إرسال",chatEmpty:"لا توجد رسائل بعد. اكتب للمكتب هنا.",chatNew:"رسالة جديدة من المكتب",seen:"تمت القراءة",
-  title:"المندوب",pin:"أدخل الرقم السري (4 أرقام)",open:"دخول",wrong:"الرقم السري غير صحيح",today:"توصيلات اليوم",todo:"للتوصيل",done:"تم اليوم",cash:"ر.ق المحصّلة",
+  title:"المندوب",pin:"أدخل الرقم السري",open:"دخول",wrong:"الرقم السري غير صحيح",today:"توصيلات اليوم",todo:"للتوصيل",done:"تم اليوم",cash:"ر.ق المحصّلة",
     noOrders:"لا توجد طلبات للتوصيل الآن. الطلبات الجديدة تظهر هنا تلقائياً.",taken:"استلمت الطلب",onway:"في الطريق",confirmed:"بانتظار الاستلام",
     delivered:"تم التوصيل",partial:"اشترى جزء",noshow:"لم يستلم",tomorrow:"بكرة",call:"اتصال",wa:"واتساب",collect:"المبلغ",area:"منطقة التوصيل",
     areaPh:"مثال: الوكرة، شارع 210",pay:"الدفع",cashB:"كاش",transfer:"تحويل",upload:"ارفع صورة التحويل",uploaded:"تم رفع الصورة",confirm:"تأكيد",cancel:"رجوع",
@@ -153,7 +153,7 @@ function applyLang(){document.documentElement.lang=lang;document.documentElement
 function loginView(msg){
   $("#top").hidden=true;
   $("#app").innerHTML=`<div class="login"><img src="logo-512.png" alt=""><h2>${esc(t("pin"))}</h2>
-  <form id="lf"><input type="password" id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" style="text-align:center;font-size:24px;letter-spacing:.5em" aria-label="PIN">
+  <form id="lf"><input type="password" id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" style="text-align:center;font-size:24px;letter-spacing:.5em" aria-label="PIN">
   <button class="btn pri" style="width:100%;margin-top:12px">${esc(t("open"))}</button></form>${msg?`<p class="err">${esc(msg)}</p>`:""}
   <p class="sub" style="margin-top:20px"><button type="button" class="ib" id="lang2">${lang==="ar"?"English":"عربي"}</button></p></div>`;
   $("#pin").focus();
@@ -320,7 +320,7 @@ async function shrink(file){
 
 document.addEventListener("submit",async e=>{
   if(e.target.id!=="lf")return;e.preventDefault();
-  const v=$("#pin").value.trim();if(!/^\d{4}$/.test(v))return loginView(t("wrong"));
+  const v=$("#pin").value.trim();if(!/^\d{4,6}$/.test(v))return loginView(t("wrong"));
   pin=v;try{await api({do:"login"});store.set("rd_pin",pin);start()}catch(err){pin="";loginView(/Too many/.test(err.message)?err.message:t("wrong"))}
 });
 document.addEventListener("input",e=>{if(e.target.id==="area")form.area=e.target.value});
