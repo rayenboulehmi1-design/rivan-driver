@@ -125,10 +125,10 @@ tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover{background:var(--soft)}
   <div class="crumb" id="crumb"></div>
   <div class="tiles" id="tiles"></div>
   <div class="tools">
-    <input id="q" type="search" placeholder="Search name or code">
+    <input id="q" type="search" placeholder="Search name, code or barcode"><button type="button" class="ghost" id="scanStock" style="flex:none" title="Scan barcode">📷 Scan</button>
     <select id="show" style="flex:0 1 190px"><option value="">All items</option><option value="low">Low stock</option><option value="empty">Empty (0 in stock)</option><option value="instock">In stock only</option></select>
   </div>
-  <p class="note hide" id="listNote" style="margin:0 0 8px"></p>
+  <div class="row" style="margin:0 0 8px;justify-content:space-between"><p class="note hide" id="listNote" style="margin:0"></p><button type="button" class="ghost hide" id="grpLabels" style="flex:none;min-height:36px">🏷 Labels for this list</button></div>
   <table id="stockT"><thead><tr><th>Item</th><th>Group</th><th class="num">In stock</th><th class="num">Cost</th><th class="num">Sale price</th><th class="num">Value</th></tr></thead><tbody id="list"></tbody></table>
 </section>
 
@@ -168,7 +168,7 @@ tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover{background:var(--soft)}
       <datalist id="supList"></datalist>
     </div>
     <div id="srows"></div>
-    <div class="row" style="margin-top:12px"><button type="button" class="ghost" id="addRow">+ Add another item</button><button type="button" class="ghost" id="addEmpty">+ Add all empty items</button></div>
+    <div class="row" style="margin-top:12px"><button type="button" class="ghost" id="addRow">+ Add another item</button><button type="button" class="ghost" id="addEmpty">+ Add all empty items</button><button type="button" class="ghost" id="scanSup">📷 Scan to restock</button></div>
     <div class="stot"><div><span class="note">Total paid</span><br><b id="supTotal">0.00 QAR</b></div><div><span class="note">Will sell for</span><br><b id="supSell">0.00 QAR</b></div><div><span class="note">Expected profit</span><br><b id="supProfit" style="color:var(--ok)">0.00 QAR</b></div><button id="supSave" style="flex:none;min-width:150px">Save supply</button></div>
     <div class="msg" id="supMsg"></div>
   </form>
@@ -193,7 +193,7 @@ tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover{background:var(--soft)}
       <option value="adjust">Count correction (+/−)</option><option value="in">Quick stock in (one item)</option>
     </select>
     <div id="lines"></div>
-    <button type="button" class="ghost" id="addLine" style="margin-top:10px">+ Another item</button>
+    <button type="button" class="ghost" id="addLine" style="margin-top:10px">+ Another item</button> <button type="button" class="ghost" id="scanLine" style="margin-top:10px">📷 Scan barcode</button>
     <div class="row"><div><label>Customer / reference</label><input id="mvRef"></div><div><label>Note</label><input id="mvNote"></div></div>
     <div class="row" style="margin-top:14px;align-items:end"><div class="note" id="mvTotal"></div><button>Save</button></div>
     <div class="msg" id="mvMsg"></div>
@@ -273,7 +273,16 @@ async function call(action,body={}){
   return j;
 }
 function toast(t){const e=$("toast");e.textContent=t;e.classList.remove("hide");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add("hide"),2600)}
-const badge=i=>i.stock<=0?`<span class="emptyb">Empty</span>`:i.stock<=i.low_alert?`<span class="lowb">Low</span>`:"";
+/* items with options: the main item is a parent row; each colour / size / shade is a child row holding its own stock */
+const kids=id=>D.items.filter(x=>x.parent_id===id&&x.active);
+const isParent=i=>!i.parent_id&&D.items.some(x=>x.parent_id===i.id);
+const stockRows=()=>D.items.filter(i=>i.active&&!isParent(i));
+const dname=i=>i?i.name+(i.variant?" · "+i.variant:""):"";
+/* a product as shown in lists: parents add up their options */
+function prodView(i){if(!isParent(i))return i;const k=kids(i.id),st=k.reduce((a,x)=>a+x.stock,0),pos=k.reduce((a,x)=>a+Math.max(x.stock,0),0);
+  return {...i,stock:st,avg_cost:pos?k.reduce((a,x)=>a+Math.max(x.stock,0)*x.avg_cost,0)/pos:(k[0]?.avg_cost||i.avg_cost),value:k.reduce((a,x)=>a+Math.max(x.stock,0)*x.avg_cost,0),
+    image_url:img(i.image_url)?i.image_url:(k.find(x=>img(x.image_url))?.image_url||""),_low:k.some(x=>x.stock>0&&x.stock<=x.low_alert),_empty:k.filter(x=>x.stock<=0).length,_n:k.length,_kids:k}}
+const badge=i=>i._n?(i._empty?`<span class="emptyb">${i._empty===i._n?"Empty":i._empty+" empty"}</span>`:"")+(i._low?`<span class="lowb">Low</span>`:""):i.stock<=0?`<span class="emptyb">Empty</span>`:i.stock<=i.low_alert?`<span class="lowb">Low</span>`:"";
 const thumb=(u,cls="thumb")=>img(u)?`<img class="${cls}" src="${img(u)}" alt="" loading="lazy">`:`<span class="noimg" aria-hidden="true">—</span>`;
 
 /* shrink a chosen photo to max 1000px JPEG before upload */
@@ -364,13 +373,14 @@ document.addEventListener("change",e=>{const s=e.target;
 /* STOCK: groups → sub-categories → items */
 const NOSUB="__none";
 function tileHTML(attrs,label,its,pressed){
-  const ph=its.find(i=>img(i.image_url)),pcs=its.reduce((a,i)=>a+Math.max(i.stock,0),0);
-  const low=its.filter(i=>i.stock>0&&i.stock<=i.low_alert).length,emp=its.filter(i=>i.stock<=0).length;
+  const rows=its.flatMap(i=>isParent(i)?kids(i.id):[i]);
+  const ph=its.find(i=>img(i.image_url))||rows.find(i=>img(i.image_url)),pcs=rows.reduce((a,i)=>a+Math.max(i.stock,0),0);
+  const low=rows.filter(i=>i.stock>0&&i.stock<=i.low_alert).length,emp=rows.filter(i=>i.stock<=0).length;
   return `<button type="button" class="tile" ${attrs} aria-pressed="${!!pressed}"><span class="ph" style="${ph?`background-image:url('${img(ph.image_url)}')`:""}">${ph?"":esc(label.slice(0,1).toUpperCase())}</span>
   <span class="tx"><b>${esc(label)}</b><span>${its.length} item${its.length===1?"":"s"} · ${q0(pcs)} pcs</span>${low||emp?`<span class="flags">${low?`<span class="lowb">${low} low</span>`:""}${emp?`<span class="emptyb">${emp} empty</span>`:""}</span>`:""}</span></button>`;
 }
 function drawStock(){
-  const live=D.items.filter(i=>i.active),g=groupNames();
+  const live=D.items.filter(i=>i.active&&!i.parent_id),g=groupNames();
   if(GRP&&!g.includes(GRP)&&!live.some(i=>i.category===GRP)){GRP="";SUB=""}
   if(!GRP){
     $("crumb").innerHTML=`<b>Groups</b>`;
@@ -402,35 +412,156 @@ function drawList(){
   /* on the Groups screen the list only shows when searching or filtering */
   const showAll=!GRP&&(t||sh);$("stockT").classList.toggle("hide",!GRP&&!showAll);
   $("listNote").classList.toggle("hide",!showAll);$("listNote").textContent=showAll?"Results from all groups":"";
+  $("grpLabels").classList.toggle("hide",!GRP&&!showAll);
   if(!GRP&&!showAll)return;
-  const rows=D.items.filter(i=>i.active&&(!GRP||(GRP===NOSUB?!i.category:i.category===GRP))&&(!SUB||(SUB===NOSUB?!i.subcategory:i.subcategory===SUB))&&(!sh||(sh==="low"&&i.stock>0&&i.stock<=i.low_alert)||(sh==="empty"&&i.stock<=0)||(sh==="instock"&&i.stock>0))&&(!t||`${i.code||""} ${i.name} ${i.category} ${i.subcategory||""}`.toLowerCase().includes(t)));
+  const rowsOf=i=>isParent(i)?kids(i.id):[i];
+  const rows=D.items.filter(i=>i.active&&!i.parent_id&&(!GRP||(GRP===NOSUB?!i.category:i.category===GRP))&&(!SUB||(SUB===NOSUB?!i.subcategory:i.subcategory===SUB))
+    &&(!sh||rowsOf(i).some(x=>(sh==="low"&&x.stock>0&&x.stock<=x.low_alert)||(sh==="empty"&&x.stock<=0)||(sh==="instock"&&x.stock>0)))
+    &&(!t||rowsOf(i).concat(i).some(x=>`${x.code||""} ${x.barcode||""} ${x.name} ${x.variant||""} ${x.category} ${x.subcategory||""}`.toLowerCase().includes(t)))).map(prodView);
   if(!D.items.length){$("list").innerHTML=`<tr><td colspan="6" class="empty">No items yet. ${ROLE==="viewer"?"":"Tap <b>+ Add supply</b> to add your first delivery."}</td></tr>`;return}
   if(!rows.length){$("list").innerHTML=`<tr><td colspan="6" class="empty">Nothing matches.</td></tr>`;return}
-  $("list").innerHTML=rows.map(i=>`<tr data-id="${i.id}"><td><div class="nm">${thumb(i.image_url)}<div>${i.code?`<span class="code">${esc(i.code)}</span> `:""}${esc(i.name)}${badge(i)}
+  $("list").innerHTML=rows.map(i=>`<tr data-id="${i.id}"><td><div class="nm">${thumb(i.image_url)}<div>${i.code?`<span class="code">${esc(i.code)}</span> `:""}${esc(i.name)}${i._n?` <span class="note">· ${i._n} options</span>`:""}${badge(i)}
   <span class="m-meta">${esc(i.category)}${i.subcategory?" › "+esc(i.subcategory):""} · Cost ${q2(i.avg_cost)} · Sells ${q2(i.sale_price)}</span></div></div></td><td class="c-cat">${esc(i.category)}${i.subcategory?`<br><span class="note">${esc(i.subcategory)}</span>`:""}</td>
-  <td class="num c-st"><b>${q0(i.stock)}</b> ${esc(i.unit)}</td><td class="num c-m">${q2(i.avg_cost)}</td><td class="num c-m">${q2(i.sale_price)}</td><td class="num c-m">${q2(Math.max(i.stock,0)*i.avg_cost)}</td></tr>`).join("");
+  <td class="num c-st"><b>${q0(i.stock)}</b> ${esc(i.unit)}</td><td class="num c-m">${q2(i.avg_cost)}</td><td class="num c-m">${q2(i.sale_price)}</td><td class="num c-m">${q2(i._n?i.value:Math.max(i.stock,0)*i.avg_cost)}</td></tr>`).join("");
 }
 ["q","show"].forEach(id=>$(id).addEventListener("input",drawList));
+$("grpLabels").onclick=()=>{const ids=[...document.querySelectorAll("#list tr[data-id]")].map(tr=>+tr.dataset.id);
+  const list=ids.flatMap(id=>{const i=D.items.find(x=>x.id===id);return isParent(i)?kids(i.id):[i]});if(!list.length)return toast("No items in this list");labelSheet(list,closeSheet)};
+$("scanStock").onclick=()=>scan(it=>itemSheet(it.id));
 $("list").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(tr)itemSheet(+tr.dataset.id)});
 
 function itemSheet(id){
-  const i=D.items.find(x=>x.id===id);if(!i)return;
+  const i0=D.items.find(x=>x.id===id);if(!i0)return;
+  if(isParent(i0))return parentSheet(i0);
+  const i=i0,par=i.parent_id?D.items.find(x=>x.id===i.parent_id):null;
   const mv=D.moves.filter(m=>m.item_id===id).slice(0,30),ed=ROLE!=="viewer";
-  $("sheetIn").innerHTML=`<div class="row" style="align-items:start"><div><span class="code">${esc(i.code||"")}</span><h2 style="font-size:24px">${esc(i.name)}</h2><span class="note">${esc(i.category)}${i.subcategory?" › "+esc(i.subcategory):""} ${i.notes?"· "+esc(i.notes):""}</span></div>
+  $("sheetIn").innerHTML=`${par?`<button class="ghost" style="min-height:36px;margin-bottom:8px" data-par="${par.id}">← ${esc(par.name)}</button>`:""}<div class="row" style="align-items:start"><div><span class="code">${esc(i.code||"")}</span><h2 style="font-size:24px">${esc(i.name)}${i.variant?` <span style="color:var(--acc)">· ${esc(i.variant)}</span>`:""}</h2><span class="note">${esc(i.category)}${i.subcategory?" › "+esc(i.subcategory):""} ${i.notes?"· "+esc(i.notes):""}</span></div>
   <button class="ghost" style="flex:none" data-x>Close</button></div>
   ${img(i.image_url)?`<img class="hero" src="${img(i.image_url)}" alt="">`:""}
   <div class="big">${q0(i.stock)} <span style="font-size:18px">${esc(i.unit)}</span></div>
   <div class="minis"><div><b>${q2(i.avg_cost)}</b><span>Avg cost</span></div><div><b>${q2(i.sale_price)}</b><span>Sale price</span></div><div><b>${i.sale_price?q2(i.sale_price-i.avg_cost):"—"}</b><span>Profit / piece</span></div></div>
   ${ed?`<div class="row"><button data-sup>${i.stock<=0?"+ Add stock":"+ Restock"}</button><button data-k="sale">Sale</button><button class="ghost" data-k="damage">Damaged</button><button class="ghost" data-edit-item>Edit</button></div>`:""}
+  <div class="row" style="margin-top:8px"><button class="ghost" data-label>🏷 Print label</button>${ed&&!par?`<button class="ghost" data-addopt>+ Colours / sizes</button>`:""}</div>
+  <p class="note" style="margin:6px 0 0">Barcode: <b>${esc(i.barcode||"")}</b></p>
   <h3 style="margin:16px 0 4px;font-size:17px">Latest movements</h3>
   ${mv.length?mv.map(m=>`<div class="mvl"><span>${esc(when(m.created_at))} · ${esc(KIND[m.kind])}${m.ref?" · "+esc(m.ref):""}</span><b class="num">${m.qty>0?"+":""}${q0(m.qty)}</b></div>`).join(""):`<p class="note">No movements yet.</p>`}`;
   $("sheet").classList.remove("hide");
   $("sheetIn").onclick=e=>{
     if(e.target.closest("[data-x]"))return closeSheet();
+    const pb=e.target.closest("[data-par]");if(pb)return itemSheet(+pb.dataset.par);
+    if(e.target.closest("[data-label]"))return labelSheet([i],()=>itemSheet(i.id));
+    if(e.target.closest("[data-addopt]"))return optionSheet(i);
     if(e.target.closest("[data-sup]")){closeSheet();tab("supply");const r=$("srows").lastElementChild;if(r&&!rowFilled(r))r.remove();addRow(id);return}
     const k=e.target.closest("[data-k]");if(k){closeSheet();tab("move");$("mvKind").value=k.dataset.k;$("lines").innerHTML="";addLine(id);kindUI();return}
     if(e.target.closest("[data-edit-item]"))editSheet(i);
   };
+}
+/* libraries load only when needed */
+const libs={};function lib(url){return libs[url]||(libs[url]=new Promise((ok,no)=>{const sc=document.createElement("script");sc.src=url;sc.onload=ok;sc.onerror=()=>{delete libs[url];no(new Error("Couldn't load. Check the internet."))};document.head.appendChild(sc)}))}
+const L_BAR="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js",L_ZIP="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",L_SCAN="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js";
+/* BARCODE LABELS for the Phomemo D30 (203 dpi = 8 dots per mm) */
+const LSIZES=[["40x12","40 × 12 mm"],["40x14","40 × 14 mm"],["50x15","50 × 15 mm"],["40x30","40 × 30 mm"]];
+function drawLabel(i,size,withPrice){
+  const [wmm,hmm]=size.split("x").map(Number),W=wmm*8,H=hmm*8,c=document.createElement("canvas");c.width=W;c.height=H;
+  const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,H);g.fillStyle="#000";
+  const pad=6,tall=H>=200,fs=tall?24:Math.max(13,Math.round(H*0.17));
+  g.font=`700 ${fs}px Inter,Arial,sans-serif`;g.textBaseline="top";
+  let t=dname(i);while(g.measureText(t).width>W-2*pad&&t.length>3)t=t.slice(0,-2)+"…";g.fillText(t,pad,pad-1);
+  const code=i.barcode||"",b=document.createElement("canvas");
+  JsBarcode(b,code,{format:"CODE128",displayValue:false,margin:0,width:1,height:10});const mods=b.width;
+  JsBarcode(b,code,{format:"CODE128",displayValue:false,margin:0,width:Math.max(1,Math.floor((W-2*pad)/mods)),height:100}); /* whole printer dots per bar = sharp print */
+  const by=pad+fs+2,bot=Math.round(fs*0.85)+pad,bh=H-by-bot-2;
+  g.imageSmoothingEnabled=false;const bw=Math.min(W-2*pad,b.width);g.drawImage(b,Math.round((W-bw)/2),by,bw,bh);
+  g.font=`600 ${Math.round(fs*0.8)}px Inter,Arial,sans-serif`;g.textBaseline="bottom";g.fillText(code,pad,H-pad+2);
+  if(withPrice&&i.sale_price){const pt=q2(i.sale_price)+" QAR";g.fillText(pt,W-pad-g.measureText(pt).width,H-pad+2)}
+  return c;
+}
+const fileName=i=>(dname(i)+"-"+(i.barcode||"")).replace(/[^\p{L}\p{N} ._-]+/gu,"").replace(/\s+/g,"-").slice(0,60)+".png";
+async function labelSheet(list,back){
+  list=list.filter(Boolean);let size=ls.get("lq_lsize")||"40x12",price=ls.get("lq_lprice")!=="0";
+  try{await lib(L_BAR)}catch(e){return toast(e.message)}
+  const draw=()=>{$("lPrev").innerHTML="";list.slice(0,6).forEach(i=>{const c=drawLabel(i,size,price);c.style.cssText="max-width:100%;border:1px solid var(--line);border-radius:6px;margin:4px 0;display:block;background:#fff";$("lPrev").appendChild(c)});
+    $("lMore").textContent=list.length>6?`+ ${list.length-6} more`:""};
+  $("sheetIn").innerHTML=`<button class="ghost" style="min-height:36px;margin-bottom:8px" id="lBack">← Back</button><h2 style="font-size:22px">🏷 Barcode label${list.length>1?"s ("+list.length+")":""}</h2>
+  <p class="note">For the Phomemo D30. Pick the label size loaded in the printer, then share the picture to the Phomemo app and print. Set the number of copies there.</p>
+  <div class="row"><div><label>Label size</label><select id="lSize">${LSIZES.map(([v,l])=>`<option value="${v}" ${v===size?"selected":""}>${l}</option>`).join("")}</select></div>
+  <label class="chk" style="align-self:end;padding-bottom:12px"><input type="checkbox" id="lPrice" ${price?"checked":""}> Show price</label></div>
+  <div id="lPrev" style="margin-top:10px"></div><p class="note" id="lMore"></p>
+  <div class="row" style="margin-top:10px"><button id="lShare">${list.length>1?"Save all (zip)":"Share / save label"}</button>${list.length>1?`<button class="ghost" id="lOne">Share one by one</button>`:""}</div><div class="msg" id="lMsg"></div>`;
+  $("sheet").classList.remove("hide");$("sheetIn").onclick=null;draw();
+  $("lBack").onclick=back;
+  $("lSize").onchange=()=>{size=$("lSize").value;ls.set("lq_lsize",size);draw()};
+  $("lPrice").onchange=()=>{price=$("lPrice").checked;ls.set("lq_lprice",price?"1":"0");draw()};
+  const blob=i=>new Promise(ok=>drawLabel(i,size,price).toBlob(ok,"image/png"));
+  const shareOrSave=async files=>{
+    if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files});return}catch(e){if(e.name==="AbortError")return}}
+    for(const f of files){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}};
+  $("lShare").onclick=async()=>{$("lMsg").textContent="";try{
+    if(list.length===1){await shareOrSave([new File([await blob(list[0])],fileName(list[0]),{type:"image/png"})]);return}
+    await lib(L_ZIP);const z=new JSZip();for(const i of list)z.file(fileName(i),await blob(i));
+    const zb=await z.generateAsync({type:"blob"});await shareOrSave([new File([zb],"Layali-labels.zip",{type:"application/zip"})])}catch(e){$("lMsg").textContent=e.message}};
+  if($("lOne"))$("lOne").onclick=async()=>{const files=[];for(const i of list)files.push(new File([await blob(i)],fileName(i),{type:"image/png"}));await shareOrSave(files)};
+}
+/* CAMERA SCAN: finds an item by its barcode or code */
+const findCode=t=>{t=String(t||"").trim().toLowerCase();return D.items.find(i=>i.active&&((i.barcode||"").toLowerCase()===t||(i.code||"").toLowerCase()===t))};
+let scanner=null;
+async function scan(onFound){
+  $("sheetIn").innerHTML=`<h2 style="font-size:22px">📷 Scan barcode</h2><p class="note">Point the camera at the label. Hold steady.</p><div id="reader" style="width:100%;min-height:240px;background:#000;border-radius:12px;overflow:hidden"></div>
+  <div class="row" style="margin-top:10px"><input id="scanType" placeholder="Or type the barcode / code"><button id="scanGo" style="flex:none">Find</button><button class="ghost" id="scanNo" style="flex:none">Close</button></div><div class="msg" id="scanMsg"></div>`;
+  $("sheet").classList.remove("hide");$("sheetIn").onclick=null;
+  const stop=async()=>{try{if(scanner){await scanner.stop();scanner.clear()}}catch{}scanner=null};
+  const hit=async t=>{const it=findCode(t);if(!it){$("scanMsg").textContent=`No item with barcode ${t}`;return false}await stop();onFound(it);return true};
+  $("scanNo").onclick=async()=>{await stop();closeSheet()};
+  $("scanGo").onclick=()=>hit($("scanType").value);$("scanType").onkeydown=e=>{if(e.key==="Enter")hit($("scanType").value)};
+  try{await lib(L_SCAN);const F=Html5QrcodeSupportedFormats;
+    scanner=new Html5Qrcode("reader",{formatsToSupport:[F.CODE_128,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_39,F.QR_CODE],verbose:false});
+    let busy=false;await scanner.start({facingMode:"environment"},{fps:10,qrbox:(w,h)=>({width:Math.min(300,w*0.9),height:Math.min(140,h*0.6)})},async t=>{if(busy)return;busy=true;if(!(await hit(t)))setTimeout(()=>busy=false,1200)},()=>{});
+  }catch(e){$("scanMsg").textContent="Camera not available here. Type the barcode instead."}
+}
+/* main item with options: a card for each colour / size */
+function parentSheet(p){
+  const v=prodView(p),ed=ROLE!=="viewer";
+  $("sheetIn").innerHTML=`<div class="row" style="align-items:start"><div><span class="code">${esc(p.code||"")}</span><h2 style="font-size:24px">${esc(p.name)}</h2><span class="note">${esc(p.category)}${p.subcategory?" › "+esc(p.subcategory):""} · ${v._n} options</span></div>
+  <button class="ghost" style="flex:none" data-x>Close</button></div>
+  ${img(p.image_url)?`<img class="hero" src="${img(p.image_url)}" alt="">`:""}
+  <div class="big">${q0(v.stock)} <span style="font-size:18px">${esc(p.unit)} in all</span></div>
+  <div class="tiles" style="margin-top:10px">${v._kids.map(k=>`<button type="button" class="tile" data-kid="${k.id}"><span class="ph" style="${img(k.image_url)?`background-image:url('${img(k.image_url)}')`:""}">${img(k.image_url)?"":esc((k.variant||"?").slice(0,1).toUpperCase())}</span>
+    <span class="tx"><b>${esc(k.variant||"—")}</b><span>${q0(k.stock)} ${esc(k.unit)} · ${q2(k.sale_price)} QAR</span>${k.stock<=0?`<span class="flags"><span class="emptyb">Empty</span></span>`:k.stock<=k.low_alert?`<span class="flags"><span class="lowb">Low</span></span>`:""}</span></button>`).join("")}</div>
+  <div class="row">${ed?`<button data-addopt>+ Colours / sizes</button><button class="ghost" data-edit-item>Edit main item</button>`:""}<button class="ghost" data-labels>🏷 Labels for all</button></div>`;
+  $("sheet").classList.remove("hide");
+  $("sheetIn").onclick=e=>{
+    if(e.target.closest("[data-x]"))return closeSheet();
+    const k=e.target.closest("[data-kid]");if(k)return itemSheet(+k.dataset.kid);
+    if(e.target.closest("[data-addopt]"))return optionSheet(p);
+    if(e.target.closest("[data-labels]"))return labelSheet(v._kids,()=>parentSheet(p));
+    if(e.target.closest("[data-edit-item]"))editSheet(p);
+  };
+}
+/* add colours / sizes / shades to an item */
+function optionSheet(p){
+  const conv=!isParent(p)&&D.moves.some(m=>m.item_id===p.id);
+  $("sheetIn").innerHTML=`<h2 style="font-size:22px">Colours / sizes for ${esc(p.name)}</h2>
+  <p class="note">Each option gets its own photo, stock and barcode. Price is the item's (${q2(p.sale_price)} QAR) unless you type another.</p>
+  ${conv?`<label>This item already has ${q0(p.stock)} in stock. Which colour / size is that stock? *</label><input id="oFirst" placeholder="e.g. Black">`:""}
+  <div id="orows"></div><button type="button" class="ghost" id="oAdd" style="margin-top:8px">+ Another option</button>
+  <div class="row" style="margin-top:14px"><button id="oSave">Save options</button><button class="ghost" id="oNo">Cancel</button></div><div class="msg" id="oMsg"></div>`;
+  const add=()=>{const d=document.createElement("div");d.className="orow";d.style.cssText="display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,.7fr) minmax(0,.7fr) 36px;gap:8px;align-items:end;margin-top:8px";
+    d.innerHTML=`<label class="pic" style="width:64px;height:64px;font-size:11px">Photo<input type="file" accept="image/*" class="oFile"></label><div><label>Colour / size *</label><input class="oName" placeholder="e.g. Pink"></div><div><label>Code</label><input class="oCode"></div><div><label>Price</label><input class="oPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="${q2(p.sale_price)}"></div><button type="button" class="ghost oRm" style="padding:0" aria-label="Remove">✕</button>`;
+    $("orows").appendChild(d);d.querySelector(".oName").focus()};
+  add();$("oAdd").onclick=add;
+  $("orows").addEventListener("click",e=>{if(e.target.closest(".oRm")){e.target.closest(".orow").remove();if(!$("orows").children.length)add()}});
+  $("orows").addEventListener("change",async e=>{if(!e.target.classList.contains("oFile"))return;const d=e.target.closest(".orow"),f=e.target.files[0];if(!f)return;
+    try{d._photo=await shrink(f);const pc=d.querySelector(".pic");pc.style.backgroundImage=`url('${d._photo}')`;pc.classList.add("has")}catch(x){toast(x.message)}});
+  $("oNo").onclick=()=>itemSheet(p.id);
+  $("oSave").onclick=async()=>{const rows=[...document.querySelectorAll(".orow")].filter(d=>d.querySelector(".oName").value.trim());
+    if(!rows.length)return $("oMsg").textContent="Type at least one colour / size.";
+    if(conv&&!$("oFirst").value.trim())return $("oMsg").textContent="Say which colour / size your current stock is.";
+    const b=$("oSave");b.disabled=true;
+    try{const opts=[];for(const d of rows){let url;if(d._photo){b.textContent="Uploading photos…";url=(await call("photo",{image:d._photo})).url}
+        opts.push({variant:d.querySelector(".oName").value,code:d.querySelector(".oCode").value,sale_price:d.querySelector(".oPrice").value,image_url:url})}
+      b.textContent="Saving…";const r=await call("option_add",{item_id:p.id,options:opts,first_variant:conv?$("oFirst").value:""});
+      await load();itemSheet(p.id);toast(`${r.added} option${r.added===1?"":"s"} added`)}
+    catch(x){$("oMsg").textContent=x.message;b.disabled=false;b.textContent="Save options"}};
 }
 function closeSheet(){$("sheet").classList.add("hide");$("sheetIn").onclick=null}
 $("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
@@ -438,11 +569,12 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 
 /* edit one item (in the sheet) */
 function editSheet(i){
-  let photo=null,remove=false;
-  $("sheetIn").innerHTML=`<h2 style="font-size:22px">Edit item</h2>
+  let photo=null,remove=false;const par=i.parent_id?D.items.find(x=>x.id===i.parent_id):null;
+  $("sheetIn").innerHTML=`<h2 style="font-size:22px">${par?"Edit option of "+esc(par.name):"Edit item"}</h2>
   <div class="srow" style="border:0;padding:0;background:none"><label class="pic ${img(i.image_url)?"has":""}" id="ePic" style="${img(i.image_url)?`background-image:url('${img(i.image_url)}')`:""}">Add photo<input type="file" accept="image/*" id="eFile"></label>
-  <div class="sf"><div class="w6"><label>Name</label><input id="eName" value="${esc(i.name)}"></div><div class="w2"><label>Group</label><select class="gsel" id="eGrp">${groupOpts(i.category)}</select></div><div class="w2"><label>Sub-category</label><select class="ssel" id="eSub">${subOpts(i.category,i.subcategory)}</select></div><div class="w2"><label>Code</label><input id="eCode" value="${esc(i.code||"")}"></div></div></div>
+  <div class="sf">${par?`<div class="w6"><label>Colour / size</label><input id="eVar" value="${esc(i.variant||"")}"></div>`:""}<div class="w6 ${par?"hide":""}"><label>Name</label><input id="eName" value="${esc(i.name)}"></div><div class="w2 ${par?"hide":""}"><label>Group</label><select class="gsel" id="eGrp">${groupOpts(i.category)}</select></div><div class="w2 ${par?"hide":""}"><label>Sub-category</label><select class="ssel" id="eSub">${subOpts(i.category,i.subcategory)}</select></div><div class="w2"><label>Code</label><input id="eCode" value="${esc(i.code||"")}"></div></div></div>
   <div class="row"><div><label>Sale price (QAR)</label><input id="ePrice" type="number" step="0.01" min="0" value="${i.sale_price}"></div><div><label>Low-stock alert at</label><input id="eLow" type="number" min="0" value="${i.low_alert}"></div><div><label>Unit</label><input id="eUnit" value="${esc(i.unit)}"></div></div>
+  <div class="row"><div><label>Barcode</label><input id="eBar" value="${esc(i.barcode||"")}"></div><div class="note" style="align-self:end;padding-bottom:10px">Use the box's own barcode if it has one, or keep ours.</div></div>
   <label>Notes</label><input id="eNotes" value="${esc(i.notes)}">
   <div class="row" style="margin-top:14px"><button id="eSave">Save</button><button class="ghost" id="eNo">Cancel</button>${img(i.image_url)?`<button class="ghost" id="eRmPic">Remove photo</button>`:""}${ROLE==="owner"?`<button class="warn" id="eDel">Delete item</button>`:""}</div>
   <div class="msg" id="eMsg"></div>`;
@@ -451,7 +583,7 @@ function editSheet(i){
   if($("eRmPic"))$("eRmPic").onclick=()=>{remove=true;photo=null;$("ePic").style.backgroundImage="";$("ePic").classList.remove("has")};
   $("eNo").onclick=()=>itemSheet(i.id);
   $("eSave").onclick=async()=>{$("eMsg").textContent="";$("eSave").disabled=true;
-    try{await call("item_save",{item:{id:i.id,name:$("eName").value,category:$("eGrp").value,subcategory:$("eSub").value==="__newsub"?"":$("eSub").value,code:$("eCode").value,sale_price:$("ePrice").value,low_alert:$("eLow").value,unit:$("eUnit").value,notes:$("eNotes").value,image:photo||undefined,remove_image:remove}});
+    try{await call("item_save",{item:{id:i.id,name:$("eName").value,category:$("eGrp").value,subcategory:$("eSub").value==="__newsub"?"":$("eSub").value,code:$("eCode").value,sale_price:$("ePrice").value,low_alert:$("eLow").value,unit:$("eUnit").value,notes:$("eNotes").value,image:photo||undefined,remove_image:remove,barcode:$("eBar").value,...(par?{variant:$("eVar").value}:{})}});
       await load();itemSheet(i.id);toast("Item updated")}catch(x){$("eMsg").textContent=/duplicate|unique/i.test(x.message)?"That code is already used.":x.message;$("eSave").disabled=false}};
   if($("eDel"))$("eDel").onclick=async()=>{if($("eDel").textContent!=="Tap again to delete"){$("eDel").textContent="Tap again to delete";$("eMsg").textContent="This also deletes the item's history.";return}
     try{await call("item_delete",{id:i.id});closeSheet();await load();toast("Item deleted")}catch(x){$("eMsg").textContent=x.message}};
@@ -467,7 +599,7 @@ function tab(t){
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)tab(b.dataset.t)});
 
 /* ADD SUPPLY */
-const itemOpts=sel=>`<option value="">Choose item…</option>`+D.items.filter(i=>i.active).map(i=>`<option value="${i.id}" ${i.id===sel?"selected":""}>${esc((i.code?i.code+" · ":"")+i.name)} (${q0(i.stock)} in stock)</option>`).join("");
+const itemOpts=sel=>`<option value="">Choose item…</option>`+stockRows().sort((a,b)=>dname(a).localeCompare(dname(b))).map(i=>`<option value="${i.id}" ${i.id===sel?"selected":""}>${esc((i.code?i.code+" · ":"")+dname(i))} (${q0(i.stock)} in stock)</option>`).join("");
 function addRow(existing){
   const d=document.createElement("div");d.className="srow";d.dataset.mode=existing?"old":"new";
   d.innerHTML=`<label class="pic">Tap to add photo<input type="file" accept="image/*" class="sFile"></label>
@@ -506,7 +638,11 @@ $("srows").addEventListener("change",async e=>{const d=e.target.closest(".srow")
   if(e.target.classList.contains("sItem")){d.querySelector(".sSell").value="";pickOld(d)}
   if(e.target.classList.contains("sFile")){const f=e.target.files[0];if(!f)return;
     try{d._photo=await shrink(f);const p=d.querySelector(".pic");p.style.backgroundImage=`url('${d._photo}')`;p.classList.add("has")}catch(x){toast(x.message)}}});
-$("addEmpty").onclick=()=>{const em=D.items.filter(i=>i.active&&i.stock<=0&&(!GRP||GRP===NOSUB||i.category===GRP)&&(!SUB||SUB===NOSUB||i.subcategory===SUB));if(!em.length)return toast("No empty items");
+$("scanSup").onclick=()=>scan(it=>{closeSheet();if(isParent(it))return toast("Scan the colour / size label, not the main item");
+  const ex=[...document.querySelectorAll("#srows .srow")].find(d=>d.dataset.mode==="old"&&+d.querySelector(".sItem").value===it.id);
+  if(ex){const q=ex.querySelector(".sQty");q.value=(+q.value||0)+1;supTotals()}else{document.querySelectorAll("#srows .srow").forEach(d=>{if(!rowFilled(d))d.remove()});const d=addRow(it.id);d.querySelector(".sQty").value=1;supTotals()}
+  toast(`${dname(it)} added`)});
+$("addEmpty").onclick=()=>{const em=stockRows().filter(i=>i.stock<=0&&(!GRP||GRP===NOSUB||i.category===GRP)&&(!SUB||SUB===NOSUB||i.subcategory===SUB));if(!em.length)return toast("No empty items");
   const used=new Set([...document.querySelectorAll("#srows .srow")].filter(d=>d.dataset.mode==="old").map(d=>+d.querySelector(".sItem").value));
   document.querySelectorAll("#srows .srow").forEach(d=>{if(!rowFilled(d))d.remove()});let n=0;em.forEach(i=>{if(!used.has(i.id)){addRow(i.id);n++}});toast(`${n} empty item${n===1?"":"s"} added. Fill in how many came.`)};
 $("addRow").onclick=()=>{const d=addRow();d.scrollIntoView({behavior:"smooth",block:"center"});d.querySelector(".sName").focus({preventScroll:true})};
@@ -552,6 +688,7 @@ function addIRow(){
     <div class="w2"><label>Bought at (each)</label><input class="iCost" type="number" min="0" step="0.01" inputmode="decimal"></div>
     <div class="w2"><label>Sell at (each)</label><input class="iSell" type="number" min="0" step="0.01" inputmode="decimal"></div>
     <div class="w6 lt"></div>
+    <div class="w6"><label class="chk" style="margin:4px 0"><input type="checkbox" class="iHasOpt"> Has colours / sizes / shades</label><div class="iOpts hide"></div><button type="button" class="ghost iOptAdd hide" style="min-height:36px;margin-top:6px">+ Colour / size</button></div>
   </div>
   <button type="button" class="rm" title="Remove this item" aria-label="Remove this item">✕</button>`;
   $("irows").appendChild(d);iCount();return d;
@@ -561,8 +698,18 @@ const iFilled=d=>d.querySelector(".iName").value.trim()||d._photo;
 function iCount(){const rows=[...document.querySelectorAll(".irow")];$("iCount").textContent=rows.filter(iFilled).length;
   rows.forEach(d=>{const c=+d.querySelector(".iCost").value||0,p=+d.querySelector(".iSell").value||0;d.querySelector(".lt").innerHTML=c&&p?`Profit per piece: <b>${q2(p-c)}</b> (${Math.round((p-c)/p*100)}%)`:""})}
 $("irows").addEventListener("input",iCount);
-$("irows").addEventListener("click",e=>{const d=e.target.closest(".irow");if(d&&e.target.closest(".rm")){d.remove();if(!$("irows").children.length)addIRow();iCount()}});
-$("irows").addEventListener("change",async e=>{const d=e.target.closest(".irow");if(!d||!e.target.classList.contains("iFile"))return;const f=e.target.files[0];if(!f)return;
+function addIOpt(d){const o=document.createElement("div");o.className="iopt";o.style.cssText="display:grid;grid-template-columns:52px minmax(0,1fr) 36px;gap:8px;align-items:center;margin-top:6px";
+  o.innerHTML=`<label class="pic" style="width:52px;height:52px;font-size:10px">Photo<input type="file" accept="image/*" class="ioFile"></label><input class="ioName" placeholder="Colour / size, e.g. Pink"><button type="button" class="ghost ioRm" style="padding:0" aria-label="Remove">✕</button>`;
+  d.querySelector(".iOpts").appendChild(o);o.querySelector(".ioName").focus()}
+$("irows").addEventListener("click",e=>{const d=e.target.closest(".irow");if(!d)return;
+  if(e.target.closest(".iOptAdd"))return addIOpt(d);
+  if(e.target.closest(".ioRm")){e.target.closest(".iopt").remove();return}
+  if(e.target.closest(".rm")){d.remove();if(!$("irows").children.length)addIRow();iCount()}});
+$("irows").addEventListener("change",e=>{if(!e.target.classList.contains("iHasOpt"))return;const d=e.target.closest(".irow"),on=e.target.checked;
+  d.querySelector(".iOpts").classList.toggle("hide",!on);d.querySelector(".iOptAdd").classList.toggle("hide",!on);if(on&&!d.querySelector(".iopt")){addIOpt(d);addIOpt(d)}});
+$("irows").addEventListener("change",async e=>{if(e.target.classList.contains("ioFile")){const o=e.target.closest(".iopt"),f=e.target.files[0];if(!f)return;
+    try{o._photo=await shrink(f);const pc=o.querySelector(".pic");pc.style.backgroundImage=`url('${o._photo}')`;pc.classList.add("has")}catch(x){toast(x.message)}return}
+  const d=e.target.closest(".irow");if(!d||!e.target.classList.contains("iFile"))return;const f=e.target.files[0];if(!f)return;
   try{d._photo=await shrink(f);const p=d.querySelector(".pic");p.style.backgroundImage=`url('${d._photo}')`;p.classList.add("has");iCount()}catch(x){toast(x.message)}});
 $("addIRow").onclick=()=>{const d=addIRow();d.scrollIntoView({behavior:"smooth",block:"center"});d.querySelector(".iName").focus({preventScroll:true})};
 $("itmForm").addEventListener("submit",async e=>{
@@ -575,9 +722,10 @@ $("itmForm").addEventListener("submit",async e=>{
   }
   const btn=$("iSave");btn.disabled=true;
   try{
-    const out=[];let up=0;const nPh=rows.filter(d=>d._photo).length;
+    const out=[];let up=0;const nPh=rows.reduce((a,d)=>a+(d._photo?1:0)+[...d.querySelectorAll(".iopt")].filter(o=>o._photo).length,0);
     for(const d of rows){let url;if(d._photo){btn.textContent=`Uploading photo ${++up} of ${nPh}…`;url=(await call("photo",{image:d._photo})).url}
-      out.push({name:d.querySelector(".iName").value,category:d.querySelector(".iGrp").value,subcategory:subVal(d.querySelector(".iSub")),code:d.querySelector(".iCode").value,cost:d.querySelector(".iCost").value,sale_price:d.querySelector(".iSell").value,image_url:url})}
+      const options=[];if(d.querySelector(".iHasOpt").checked)for(const o of d.querySelectorAll(".iopt")){const v=o.querySelector(".ioName").value.trim();if(!v)continue;let ou;if(o._photo){btn.textContent=`Uploading photo ${++up} of ${nPh}…`;ou=(await call("photo",{image:o._photo})).url}options.push({variant:v,image_url:ou})}
+      out.push({name:d.querySelector(".iName").value,category:d.querySelector(".iGrp").value,subcategory:subVal(d.querySelector(".iSub")),code:d.querySelector(".iCode").value,cost:d.querySelector(".iCost").value,sale_price:d.querySelector(".iSell").value,image_url:url,options})}
     btn.textContent="Saving…";
     const r=await call("items_create",{rows:out});
     const failed=new Set((r.failed||[]).map(f=>f.replace(/ \(code .*\)$/,"")));
@@ -620,6 +768,10 @@ function calcTotal(){const k=$("mvKind").value;let t=0;
   $("mvTotal").textContent=k==="in"?`Total cost: ${q2(t)} QAR`:k==="sale"?`Total sale: ${q2(t)} QAR`:""}
 $("mvKind").addEventListener("change",kindUI);
 $("addLine").onclick=()=>addLine();
+$("scanLine").onclick=()=>scan(it=>{closeSheet();if(isParent(it))return toast("Scan the colour / size label, not the main item");
+  const ex=[...document.querySelectorAll(".ln")].find(d=>+d.querySelector(".li").value===it.id);
+  if(ex){const q=ex.querySelector(".lq");q.value=(+q.value||0)+1}else{const blank=[...document.querySelectorAll(".ln")].find(d=>!d.querySelector(".li").value);if(blank)blank.remove();addLine(it.id);document.querySelector(".ln:last-child .lq").value=1}
+  calcTotal();toast(`${dname(it)} added`)});
 $("lines").addEventListener("click",e=>{if(e.target.closest("[data-rm]")){e.target.closest(".ln").remove();if(!$("lines").children.length)addLine();calcTotal()}});
 $("lines").addEventListener("change",e=>{if(e.target.classList.contains("li")){const d=e.target.closest(".ln");d.querySelector(".lp").value="";fillPrice(d)}calcTotal()});
 $("lines").addEventListener("input",calcTotal);
@@ -643,7 +795,7 @@ function drawHist(){
     return `<tr><td>${esc(when(s.created_at))}</td><td>${esc(s.supplier||"—")}</td><td>${esc(s.invoice)}</td><td class="num">${n.length||""}</td><td class="num">${q2(s.total)} QAR</td></tr>`}).join("")}</tbody></table>`:`<p class="note">No supplies yet.</p>`;
   const t=$("hq").value.trim().toLowerCase();
   const rows=D.moves.filter(m=>!t||`${m.items?.code||""} ${m.items?.name||""} ${KIND[m.kind]} ${m.ref} ${m.note}`.toLowerCase().includes(t));
-  $("hlist").innerHTML=rows.length?rows.map(m=>`<tr><td>${esc(when(m.created_at))}</td><td>${esc((m.items?.code?m.items.code+" · ":"")+(m.items?.name||""))}</td><td>${esc(KIND[m.kind])}</td>
+  $("hlist").innerHTML=rows.length?rows.map(m=>`<tr><td>${esc(when(m.created_at))}</td><td>${esc((m.items?.code?m.items.code+" · ":"")+(dname(D.items.find(x=>x.id===m.item_id))||m.items?.name||""))}</td><td>${esc(KIND[m.kind])}</td>
   <td class="num">${m.qty>0?"+":""}${q0(m.qty)}</td><td class="num">${q2(m.unit_cost)}</td><td class="num">${m.unit_price?q2(m.unit_price):""}</td><td>${esc([m.ref,m.note].filter(Boolean).join(" · "))}</td>
   <td>${ROLE==="owner"?`<button class="ghost" data-undo="${m.id}" style="min-height:36px">Undo</button>`:""}</td></tr>`).join(""):`<tr><td colspan="8" class="empty">No movements yet.</td></tr>`;
 }
