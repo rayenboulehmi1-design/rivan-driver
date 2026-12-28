@@ -149,7 +149,7 @@ tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover{background:var(--soft)}
 <section id="t-items" class="hide">
   <div class="card">
     <h2 style="font-size:24px">Add items</h2>
-    <p class="note" style="margin:4px 0 0">Build your list of products: photo, name, group and prices. They're saved with <b>0 in stock</b>. When goods arrive, use <b>+ Add supply → Add all empty items</b> and type how many came.</p>
+    <p class="note" style="margin:4px 0 0">Build your list of products: photo, name, group and prices. Type how many units you have in <b>Qty</b> (for items with colours, a Qty for each colour; the total adds up by itself). Leave it empty to save with 0 in stock. When goods arrive, use <b>+ Add supply → Add all empty items</b> and type how many came.</p>
   </div>
   <form id="itmForm">
     <div id="irows"></div>
@@ -545,8 +545,8 @@ function optionSheet(p){
   ${conv?`<label>This item already has ${q0(p.stock)} in stock. Which colour / size is that stock? *</label><input id="oFirst" placeholder="e.g. Black">`:""}
   <div id="orows"></div><button type="button" class="ghost" id="oAdd" style="margin-top:8px">+ Another option</button>
   <div class="row" style="margin-top:14px"><button id="oSave">Save options</button><button class="ghost" id="oNo">Cancel</button></div><div class="msg" id="oMsg"></div>`;
-  const add=()=>{const d=document.createElement("div");d.className="orow";d.style.cssText="display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,.7fr) minmax(0,.7fr) 36px;gap:8px;align-items:end;margin-top:8px";
-    d.innerHTML=`<label class="pic" style="width:64px;height:64px;font-size:11px">Photo<input type="file" accept="image/*" class="oFile"></label><div><label>Colour / size *</label><input class="oName" placeholder="e.g. Pink"></div><div><label>Code</label><input class="oCode"></div><div><label>Price</label><input class="oPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="${q2(p.sale_price)}"></div><button type="button" class="ghost oRm" style="padding:0" aria-label="Remove">✕</button>`;
+  const add=()=>{const d=document.createElement("div");d.className="orow";d.style.cssText="display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,.6fr) minmax(0,.6fr) minmax(0,.6fr) 36px;gap:8px;align-items:end;margin-top:8px";
+    d.innerHTML=`<label class="pic" style="width:64px;height:64px;font-size:11px">Photo<input type="file" accept="image/*" class="oFile"></label><div><label>Colour / size *</label><input class="oName" placeholder="e.g. Pink"></div><div><label>Qty</label><input class="oQty" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></div><div><label>Code</label><input class="oCode"></div><div><label>Price</label><input class="oPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="${q2(p.sale_price)}"></div><button type="button" class="ghost oRm" style="padding:0" aria-label="Remove">✕</button>`;
     $("orows").appendChild(d);d.querySelector(".oName").focus()};
   add();$("oAdd").onclick=add;
   $("orows").addEventListener("click",e=>{if(e.target.closest(".oRm")){e.target.closest(".orow").remove();if(!$("orows").children.length)add()}});
@@ -558,7 +558,7 @@ function optionSheet(p){
     if(conv&&!$("oFirst").value.trim())return $("oMsg").textContent="Say which colour / size your current stock is.";
     const b=$("oSave");b.disabled=true;
     try{const opts=[];for(const d of rows){let url;if(d._photo){b.textContent="Uploading photos…";url=(await call("photo",{image:d._photo})).url}
-        opts.push({variant:d.querySelector(".oName").value,code:d.querySelector(".oCode").value,sale_price:d.querySelector(".oPrice").value,image_url:url})}
+        opts.push({variant:d.querySelector(".oName").value,qty:d.querySelector(".oQty").value,code:d.querySelector(".oCode").value,sale_price:d.querySelector(".oPrice").value,image_url:url})}
       b.textContent="Saving…";const r=await call("option_add",{item_id:p.id,options:opts,first_variant:conv?$("oFirst").value:""});
       await load();itemSheet(p.id);toast(`${r.added} option${r.added===1?"":"s"} added`)}
     catch(x){$("oMsg").textContent=x.message;b.disabled=false;b.textContent="Save options"}};
@@ -687,26 +687,31 @@ function addIRow(){
     <div class="w2"><label>Code</label><input class="iCode" placeholder="optional"></div>
     <div class="w2"><label>Bought at (each)</label><input class="iCost" type="number" min="0" step="0.01" inputmode="decimal"></div>
     <div class="w2"><label>Sell at (each)</label><input class="iSell" type="number" min="0" step="0.01" inputmode="decimal"></div>
-    <div class="w6 lt"></div>
-    <div class="w6"><label class="chk" style="margin:4px 0"><input type="checkbox" class="iHasOpt"> Has colours / sizes / shades</label><div class="iOpts hide"></div><button type="button" class="ghost iOptAdd hide" style="min-height:36px;margin-top:6px">+ Colour / size</button></div>
+    <div class="w2 iQtyW"><label>Qty (units)</label><input class="iQty" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></div>
+    <div class="w2 iTotW hide"><label>Total units</label><div class="iTot" style="font:700 22px 'Inter Tight',sans-serif;padding-top:6px">0</div></div>
+    <div class="w4 lt"></div>
   </div>
+  <div style="grid-column:1/-1"><label class="chk" style="margin:4px 0"><input type="checkbox" class="iHasOpt"> Has colours / sizes / shades</label><div class="iOpts hide"></div><button type="button" class="ghost iOptAdd hide" style="min-height:36px;margin-top:6px">+ Colour / size</button></div>
   <button type="button" class="rm" title="Remove this item" aria-label="Remove this item">✕</button>`;
   $("irows").appendChild(d);iCount();return d;
 }
 const subVal=el=>el&&el.value!=="__newsub"?el.value:"";
 const iFilled=d=>d.querySelector(".iName").value.trim()||d._photo;
 function iCount(){const rows=[...document.querySelectorAll(".irow")];$("iCount").textContent=rows.filter(iFilled).length;
+  rows.forEach(d=>{const opt=d.querySelector(".iHasOpt")?.checked;d.querySelector(".iQtyW").classList.toggle("hide",!!opt);d.querySelector(".iTotW").classList.toggle("hide",!opt);
+    if(opt)d.querySelector(".iTot").textContent=[...d.querySelectorAll(".ioQty")].reduce((a,x)=>a+(+x.value||0),0)});
   rows.forEach(d=>{const c=+d.querySelector(".iCost").value||0,p=+d.querySelector(".iSell").value||0;d.querySelector(".lt").innerHTML=c&&p?`Profit per piece: <b>${q2(p-c)}</b> (${Math.round((p-c)/p*100)}%)`:""})}
 $("irows").addEventListener("input",iCount);
 function addIOpt(d){const o=document.createElement("div");o.className="iopt";o.style.cssText="display:grid;grid-template-columns:52px minmax(0,1fr) 36px;gap:8px;align-items:center;margin-top:6px";
-  o.innerHTML=`<label class="pic" style="width:52px;height:52px;font-size:10px">Photo<input type="file" accept="image/*" class="ioFile"></label><input class="ioName" placeholder="Colour / size, e.g. Pink"><button type="button" class="ghost ioRm" style="padding:0" aria-label="Remove">✕</button>`;
+  o.style.gridTemplateColumns="52px minmax(0,1fr) 76px 36px";
+  o.innerHTML=`<label class="pic" style="width:52px;height:52px;font-size:10px">Photo<input type="file" accept="image/*" class="ioFile"></label><input class="ioName" placeholder="Colour / size, e.g. Pink"><input class="ioQty" type="number" min="0" step="1" inputmode="numeric" placeholder="Qty"><button type="button" class="ghost ioRm" style="padding:0" aria-label="Remove">✕</button>`;
   d.querySelector(".iOpts").appendChild(o);o.querySelector(".ioName").focus()}
 $("irows").addEventListener("click",e=>{const d=e.target.closest(".irow");if(!d)return;
   if(e.target.closest(".iOptAdd"))return addIOpt(d);
-  if(e.target.closest(".ioRm")){e.target.closest(".iopt").remove();return}
+  if(e.target.closest(".ioRm")){e.target.closest(".iopt").remove();iCount();return}
   if(e.target.closest(".rm")){d.remove();if(!$("irows").children.length)addIRow();iCount()}});
 $("irows").addEventListener("change",e=>{if(!e.target.classList.contains("iHasOpt"))return;const d=e.target.closest(".irow"),on=e.target.checked;
-  d.querySelector(".iOpts").classList.toggle("hide",!on);d.querySelector(".iOptAdd").classList.toggle("hide",!on);if(on&&!d.querySelector(".iopt")){addIOpt(d);addIOpt(d)}});
+  d.querySelector(".iOpts").classList.toggle("hide",!on);d.querySelector(".iOptAdd").classList.toggle("hide",!on);if(on&&!d.querySelector(".iopt")){addIOpt(d);addIOpt(d)}iCount()});
 $("irows").addEventListener("change",async e=>{if(e.target.classList.contains("ioFile")){const o=e.target.closest(".iopt"),f=e.target.files[0];if(!f)return;
     try{o._photo=await shrink(f);const pc=o.querySelector(".pic");pc.style.backgroundImage=`url('${o._photo}')`;pc.classList.add("has")}catch(x){toast(x.message)}return}
   const d=e.target.closest(".irow");if(!d||!e.target.classList.contains("iFile"))return;const f=e.target.files[0];if(!f)return;
@@ -724,15 +729,16 @@ $("itmForm").addEventListener("submit",async e=>{
   try{
     const out=[];let up=0;const nPh=rows.reduce((a,d)=>a+(d._photo?1:0)+[...d.querySelectorAll(".iopt")].filter(o=>o._photo).length,0);
     for(const d of rows){let url;if(d._photo){btn.textContent=`Uploading photo ${++up} of ${nPh}…`;url=(await call("photo",{image:d._photo})).url}
-      const options=[];if(d.querySelector(".iHasOpt").checked)for(const o of d.querySelectorAll(".iopt")){const v=o.querySelector(".ioName").value.trim();if(!v)continue;let ou;if(o._photo){btn.textContent=`Uploading photo ${++up} of ${nPh}…`;ou=(await call("photo",{image:o._photo})).url}options.push({variant:v,image_url:ou})}
-      out.push({name:d.querySelector(".iName").value,category:d.querySelector(".iGrp").value,subcategory:subVal(d.querySelector(".iSub")),code:d.querySelector(".iCode").value,cost:d.querySelector(".iCost").value,sale_price:d.querySelector(".iSell").value,image_url:url,options})}
+      const options=[];if(d.querySelector(".iHasOpt").checked)for(const o of d.querySelectorAll(".iopt")){const v=o.querySelector(".ioName").value.trim();if(!v)continue;let ou;if(o._photo){btn.textContent=`Uploading photo ${++up} of ${nPh}…`;ou=(await call("photo",{image:o._photo})).url}options.push({variant:v,image_url:ou,qty:o.querySelector(".ioQty").value})}
+      out.push({name:d.querySelector(".iName").value,category:d.querySelector(".iGrp").value,subcategory:subVal(d.querySelector(".iSub")),code:d.querySelector(".iCode").value,cost:d.querySelector(".iCost").value,sale_price:d.querySelector(".iSell").value,image_url:url,options,qty:options.length?0:d.querySelector(".iQty").value})}
     btn.textContent="Saving…";
     const r=await call("items_create",{rows:out});
     const failed=new Set((r.failed||[]).map(f=>f.replace(/ \(code .*\)$/,"")));
     rows.forEach(d=>{if(!failed.has(d.querySelector(".iName").value.trim()))d.remove()});
     if(!$("irows").children.length)addIRow();iCount();await load();
     if(r.failed?.length){$("iMsg").textContent=`${r.added} saved. Not saved: ${r.failed.join(", ")}. Change the code and save again.`}
-    else{tab("stock");$("show").value="empty";drawList();toast(`${r.added} item${r.added===1?"":"s"} added with 0 in stock`)}
+    else{const units=out.reduce((a,x)=>a+(+x.qty||0)+x.options.reduce((b,o)=>b+(+o.qty||0),0),0);tab("stock");if(!units)$("show").value="empty";drawList();
+      toast(`${r.added} item${r.added===1?"":"s"} added${units?` · ${units} units in stock`:" with 0 in stock"}`)}
   }catch(x){$("iMsg").textContent=x.message}
   finally{btn.disabled=false;btn.textContent="Save items"}
 });
