@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Rivan Scents CRM</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#5b2a6e"><link rel="apple-touch-icon" href="../icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self' data: blob: https://odikbdiciiivncabqyeo.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'"><meta name="referrer" content="strict-origin-when-cross-origin"><script>if(top!==self){document.documentElement.style.display="none";try{top.location=self.location.href}catch(e){}}</script><title>Rivan Scents CRM</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#5b2a6e"><link rel="apple-touch-icon" href="../icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rivanscents CRM</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
@@ -433,9 +433,9 @@ const markBtn=(c,o,k)=>langPair(c,o,k,k==="confirm"?"✓ Send confirmation":"�
 const BILL_URL=o=>"https://rayenboulehmi1-design.github.io/rivan-driver/bill/?t="+o.bill_token;
 const billMsg=(o,ar,upd)=>ar?(upd?"تم تحديث طلبك ✅\nهذه فاتورتك المحدثة رقم #"+o.id+":\n":"هذه فاتورة طلبك من ريفان سنتس رقم #"+o.id+":\n")+BILL_URL(o)+"\nالإجمالي: "+Math.round(o.total)+" ريال\nشكراً لك 🤍":(upd?"Your order has been updated ✅\nHere is your updated bill #"+o.id+":\n":"Here is your Rivan Scents bill #"+o.id+":\n")+BILL_URL(o)+"\nTotal: "+Math.round(o.total)+" QAR\nThank you 🤍";
 const billPair=(o,upd)=>(o.items||[]).length?`<button class="btn wabtn" data-billpdf="${o.id}|${upd?1:0}">📄 ${upd?"Send updated bill PDF":"Send bill PDF"}</button>`:"";
-const loadJs=u=>new Promise((ok,no)=>{const e=document.createElement("script");e.src=u;e.onload=ok;e.onerror=()=>no(new Error("Could not load "+u));document.head.appendChild(e)});
+const loadJs=(u,h)=>new Promise((ok,no)=>{const e=document.createElement("script");e.src=u;if(h){e.integrity=h;e.crossOrigin="anonymous"}e.onload=ok;e.onerror=()=>no(new Error("Could not load "+u));document.head.appendChild(e)});
 let pdfLibs=null;
-const pdfLibsLoad=()=>pdfLibs||(pdfLibs=Promise.all([window.html2canvas?0:loadJs("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"),window.jspdf?0:loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js")]).catch(e=>{pdfLibs=null;throw e}));
+const pdfLibsLoad=()=>pdfLibs||(pdfLibs=Promise.all([window.html2canvas?0:loadJs("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js","sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA=="),window.jspdf?0:loadJs("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js","sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==")]).catch(e=>{pdfLibs=null;throw e}));
 async function billPdf(o,upd){await pdfLibsLoad();
   const f=document.createElement("iframe");f.setAttribute("aria-hidden","true");f.style.cssText="position:fixed;left:-10000px;top:0;width:560px;height:800px;border:0;background:#fff";document.body.appendChild(f);
   try{await new Promise(r=>{f.onload=r;f.srcdoc=billHTML(o,upd)});const d=f.contentDocument;d.body.style.padding="28px 30px";d.body.style.background="#fff";
@@ -1261,8 +1261,8 @@ function dmSpan(){const t=D.today;switch(dm.range){case"yesterday":return[dmDay(
 const DM_R=[["today","Today"],["yesterday","Yesterday"],["week","Last 7 days"],["month","This month"],["all","All"]];
 let leafP=null;
 function leafLoad(){if(window.L)return Promise.resolve();if(leafP)return leafP;
-  const c=document.createElement("link");c.rel="stylesheet";c.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css";document.head.appendChild(c);
-  leafP=new Promise((ok,no)=>{const e=document.createElement("script");e.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";e.onload=ok;e.onerror=()=>{leafP=null;no(new Error("Map could not load"))};document.head.appendChild(e)});return leafP}
+  const c=document.createElement("link");c.rel="stylesheet";c.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css";c.integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==";c.crossOrigin="anonymous";document.head.appendChild(c);
+  leafP=new Promise((ok,no)=>{const e=document.createElement("script");e.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";e.integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==";e.crossOrigin="anonymous";e.onload=ok;e.onerror=()=>{leafP=null;no(new Error("Map could not load"))};document.head.appendChild(e)});return leafP}
 function dmOpen(){dm.items=null;dm.err="";dmDraw();ov.classList.add("on");dmLoad()}
 async function dmLoad(){dm.items=null;dm.err="";dmDraw();const[f,t]=dmSpan();
   try{const r=await apiFn("crm_delivery_map",{from:f,to:t});dm.items=Array.isArray(r)?r:[]}catch(e){dm.err=errMsg(e);dm.items=[]}dmDraw()}
