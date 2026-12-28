@@ -815,7 +815,7 @@ function vCodes(){const e=codeEd||{};
     <input id="dc-day" type="date" aria-label="Last day" min="${D.today}" value="${esc(e.expires_on)}" ${codeDur==="d"?"":"hidden"}><p class="sub" id="dc-end" style="margin:6px 0 0"></p></div>
     <label>How many people can use it<input id="dc-max" name="max_uses" type="number" inputmode="numeric" min="1" step="1" placeholder="No limit" value="${esc(e.max_uses)}"></label>
     <div class="chips" role="group" aria-label="Quick number of people" style="flex-wrap:wrap">${CMAX.map(([k,l])=>`<button type="button" class="chip" data-dcmax="${k}" aria-pressed="${String(e.max_uses||"")===k}">${l}</button>`).join("")}</div><p class="sub" id="dc-maxt" style="margin:0">${codeMaxText(e.max_uses)}</p>
-    <p class="sub" style="margin:0">Works on the website as soon as you add it. Each person once: the same phone number or IP address (internet connection) cannot use it again. It does not work with the 3 perfumes offer. A code that expired can never be made again.</p>
+    <p class="sub" style="margin:0">Works on the website as soon as you add it. Each person once: the same phone number or the same device cannot use it again. People on the same Wi-Fi can each use it. It does not work with the 3 perfumes offer. A code that expired can never be made again.</p>
     <div class="acts">${codeEd?`<button type="button" class="btn" data-dc="cancel">Cancel</button>`:""}<button class="btn pri">${codeEd?"Save changes":"Add code"}</button></div></form>`:`<div class="card"><p class="sub" style="margin:0">🔒 Only the owner can make or change codes. Log in with the admin password.</p></div>`}
   <div id="dcl" style="margin-top:16px">${codeList()}</div>`}
 const codeOn=c=>c.active&&!c.expired&&!(c.max_uses&&c.uses>=c.max_uses);
