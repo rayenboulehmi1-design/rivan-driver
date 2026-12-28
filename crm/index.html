@@ -801,6 +801,7 @@ function vCustomers(){
 /* ---------- discount codes for the website ---------- */
 let codes=null,codeEd=null,codeDur="0";
 const CDUR=[["0","No end"],["1","1 day"],["3","3 days"],["7","1 week"],["14","2 weeks"],["30","1 month"],["d","Pick a date"]],codeOwner=()=>ROLE==="owner";
+const CMAX=[["1","1"],["3","3"],["5","5"],["10","10"],["20","20"],["50","50"],["","No limit"]],codeMaxText=v=>Number(v)>0?`Stops by itself after ${Number(v)} ${Number(v)===1?"person orders":"people order"} with it, even if it is shared.`:"Anyone who has the code can use it once.";
 const codeDay=n=>{const d=new Date(D.today+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const codeEnd=()=>codeDur==="0"?"":codeDur==="d"?($("#dc-day")||{}).value||"":codeDay(Number(codeDur)-1);
 function codeEndText(){const e=codeEnd();return codeDur==="0"?"Works until you stop it.":e?`Works until the end of ${new Date(e+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"})}.`:"Pick the last day."}
@@ -812,13 +813,14 @@ function vCodes(){const e=codeEd||{};
     <div class="chips" role="group" aria-label="Quick percent" style="flex-wrap:wrap">${[5,10,15,20,25,30,50].map(n=>`<button type="button" class="chip" data-dcpc="${n}" aria-pressed="${e.percent===n}">${n}%</button>`).join("")}</div>
     <div><b style="font-size:14px">How long it works</b><div class="chips" role="group" aria-label="How long it works" style="margin-top:6px;flex-wrap:wrap">${CDUR.map(([k,l])=>`<button type="button" class="chip" data-dcdur="${k}" aria-pressed="${codeDur===k}">${l}</button>`).join("")}</div>
     <input id="dc-day" type="date" aria-label="Last day" min="${D.today}" value="${esc(e.expires_on)}" ${codeDur==="d"?"":"hidden"}><p class="sub" id="dc-end" style="margin:6px 0 0"></p></div>
-    <label>Total uses (optional)<input name="max_uses" type="number" inputmode="numeric" min="1" step="1" placeholder="No limit" value="${esc(e.max_uses)}"></label>
-    <p class="sub" style="margin:0">Works on the website as soon as you add it. Once per IP address (internet connection). A code that expired can never be made again.</p>
+    <label>How many people can use it<input id="dc-max" name="max_uses" type="number" inputmode="numeric" min="1" step="1" placeholder="No limit" value="${esc(e.max_uses)}"></label>
+    <div class="chips" role="group" aria-label="Quick number of people" style="flex-wrap:wrap">${CMAX.map(([k,l])=>`<button type="button" class="chip" data-dcmax="${k}" aria-pressed="${String(e.max_uses||"")===k}">${l}</button>`).join("")}</div><p class="sub" id="dc-maxt" style="margin:0">${codeMaxText(e.max_uses)}</p>
+    <p class="sub" style="margin:0">Works on the website as soon as you add it. Each person once: the same phone number or IP address (internet connection) cannot use it again. It does not work with the 3 perfumes offer. A code that expired can never be made again.</p>
     <div class="acts">${codeEd?`<button type="button" class="btn" data-dc="cancel">Cancel</button>`:""}<button class="btn pri">${codeEd?"Save changes":"Add code"}</button></div></form>`:`<div class="card"><p class="sub" style="margin:0">🔒 Only the owner can make or change codes. Log in with the admin password.</p></div>`}
   <div id="dcl" style="margin-top:16px">${codeList()}</div>`}
 const codeOn=c=>c.active&&!c.expired&&!(c.max_uses&&c.uses>=c.max_uses);
 function codeCard(c){const full=c.max_uses&&c.uses>=c.max_uses,st=c.expired?["Expired","r"]:full?["Fully used","r"]:c.active?["Active","g"]:["Stopped","r"];
-  return `<div class="card"><div class="row"><div class="grow"><span class="nm"><bdi>${esc(c.code)}</bdi> · ${esc(c.percent)}%</span><div class="sub">Used ${c.uses}${c.max_uses?" of "+c.max_uses:""}${c.uses?` · sales ${qar(c.sales)} · discount given ${qar(c.saved)}`:""} · ${c.expires_on?(c.expired?"ended ":"until ")+nice(c.expires_on):"no end"}</div></div><span class="pill ${st[1]}">${st[0]}</span></div>
+  return `<div class="card"><div class="row"><div class="grow"><span class="nm"><bdi>${esc(c.code)}</bdi> · ${esc(c.percent)}%</span><div class="sub">Used ${c.uses}${c.max_uses?" of "+c.max_uses+(c.max_uses===1?" person":" people"):""}${c.uses?` · sales ${qar(c.sales)} · discount given ${qar(c.saved)}`:""} · ${c.expires_on?(c.expired?"ended ":"until ")+nice(c.expires_on):"no end"}</div></div><span class="pill ${st[1]}">${st[0]}</span></div>
     ${codeOwner()?`<div class="row" style="margin-top:10px">${c.expired?"":`<button class="btn" data-dc="edit" data-id="${c.id}">Edit</button><button class="btn" data-dc="${c.active?"stop":"start"}" data-id="${c.id}">${c.active?"Stop":"Start again"}</button>`}<button class="btn danger" data-dc="del" data-id="${c.id}">Delete</button></div>`:""}</div>`}
 function codeList(){if(!codes)return`<div class="empty">Loading codes...</div>`;const on=codes.filter(codeOn),off=codes.filter(c=>!codeOn(c));
   return `<h2 class="sec">Active codes${on.length?" ("+on.length+")":""}</h2><div class="list">${on.map(codeCard).join("")||`<div class="empty">No active codes.</div>`}</div>${off.length?`<h2 class="sec" style="margin-top:18px">Earlier codes (${off.length})</h2><div class="list">${off.map(codeCard).join("")}</div>`:""}`}
@@ -826,9 +828,10 @@ async function drawCodes(){const p=$("#dc-end");if(p)p.textContent=codeEndText()
 const codeReset=()=>{codeEd=null;codeDur="0"};
 document.addEventListener("submit",async e=>{if(e.target.id!=="dcf"||!codeOwner())return;e.preventDefault();if(codeDur==="d"&&!codeEnd()){toast("Pick the last day");return}if(busy)return;busy=true;const d=Object.fromEntries(new FormData(e.target));
   try{await api("discounts",{do:"save",id:codeEd?String(codeEd.id):"",...d,expires_on:codeEnd()});toast(codeEd?"Code saved":"Code added. It works on the website now");codeReset();codes=await api("discounts",{do:"list"});if(tab==="codes")render()}catch(er){toast(errMsg(er))}finally{busy=false}});
-document.addEventListener("input",e=>{if(e.target.id==="dc-day")$("#dc-end").textContent=codeEndText();if(e.target.id==="dc-pc")document.querySelectorAll("[data-dcpc]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.dcpc===e.target.value))});
-document.addEventListener("click",async e=>{const t=e.target.closest("[data-dc],[data-dcpc],[data-dcdur]");if(!t||!codeOwner())return;const k=t.dataset.dc,id=t.dataset.id;
+document.addEventListener("input",e=>{if(e.target.id==="dc-day")$("#dc-end").textContent=codeEndText();if(e.target.id==="dc-max"){$("#dc-maxt").textContent=codeMaxText(e.target.value);document.querySelectorAll("[data-dcmax]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.dcmax===e.target.value))}if(e.target.id==="dc-pc")document.querySelectorAll("[data-dcpc]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.dcpc===e.target.value))});
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-dc],[data-dcpc],[data-dcdur],[data-dcmax]");if(!t||!codeOwner())return;const k=t.dataset.dc,id=t.dataset.id;
   if(t.dataset.dcpc){const i=$("#dc-pc");i.value=t.dataset.dcpc;i.dispatchEvent(new Event("input",{bubbles:true}));return}
+  if(t.dataset.dcmax!==undefined){const i=$("#dc-max");i.value=t.dataset.dcmax;i.dispatchEvent(new Event("input",{bubbles:true}));return}
   if(t.dataset.dcdur){codeDur=t.dataset.dcdur;document.querySelectorAll("[data-dcdur]").forEach(x=>x.setAttribute("aria-pressed",x===t));$("#dc-day").hidden=codeDur!=="d";$("#dc-end").textContent=codeEndText();return}
   if(k==="cancel"){codeReset();render();return}
   if(k==="edit"){codeEd=codes.find(c=>c.id==id)||null;codeDur=codeEd&&codeEd.expires_on?"d":"0";render();$("#sc").scrollTop=0;$("#dc-pc").focus();return}
