@@ -16,7 +16,7 @@
 <style>
 /* VOICE: calm, exact shop tool. IDEA: a stock ledger under a night sky (Layali = nights).
    PICTURE: the live stock list with product photos. COLOUR: night plum header, white ledger, moon-gold accent, coral for low stock.
-   TYPE: Inter Tight titles, Inter body. LAYOUT: summary strip, tabs, group chips, one working column. */
+   TYPE: Inter Tight titles, Inter body. LAYOUT: summary strip, tabs, group tiles → sub-category tiles → items, one working column. */
 :root{color-scheme:light dark;--bg:light-dark(#f6f4fa,#120c1c);--card:light-dark(#fff,#1d1529);--ink:light-dark(#1b1426,#efeaf7);--mut:light-dark(#6b6380,#a69cbb);--line:light-dark(#e6e1ef,#2f2540);--soft:light-dark(#f0ebf8,#271d36);--night:#2b1747;--gold:#e9c46a;--acc:light-dark(#5b2bb5,#b99bff);--low:#e4572e;--ok:#2a9d6f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -107,12 +107,28 @@ tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover{background:var(--soft)}
 @media(max-width:600px){#stockT thead,#list .c-m,#list .c-cat{display:none}#list tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 12px;border-bottom:1px solid var(--line)}#list td{border:0;padding:0}#list .c-st{grid-column:2;align-self:center;font-size:19px}#list .empty{grid-column:1/-1}.m-meta{display:block;font-size:13px;color:var(--mut)}
  table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
 </style>
+<style>
+.crumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;font-size:15px;min-height:28px}
+.crumb button{min-height:36px;padding:0 10px;background:var(--soft);color:var(--acc);font-weight:600}
+.crumb b{font:700 22px "Inter Tight",sans-serif}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.tile{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0;min-height:0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-weight:400}
+.tile .ph{aspect-ratio:16/10;background:var(--soft) center/cover no-repeat;display:grid;place-items:center;color:var(--mut);font:700 28px "Inter Tight",sans-serif}
+.tile .tx{padding:10px 12px}.tile .tx b{display:block;font:600 16px "Inter Tight",sans-serif;margin-bottom:2px}
+.tile .tx span{font-size:13px;color:var(--mut)}
+.tile[aria-pressed=true]{border:2px solid var(--acc)}
+.tile.add{border-style:dashed;justify-content:center;align-items:center;min-height:120px;color:var(--acc);font-weight:600}
+.tile .flags{display:flex;gap:4px;margin-top:4px}.tile .flags .lowb,.tile .flags .emptyb{margin-left:0}.tile .flags .lowb{color:#fff}
+@media(max-width:600px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 <section id="t-stock">
-  <div class="chips" id="chips" role="group" aria-label="Groups"></div>
+  <div class="crumb" id="crumb"></div>
+  <div class="tiles" id="tiles"></div>
   <div class="tools">
     <input id="q" type="search" placeholder="Search name or code">
     <select id="show" style="flex:0 1 190px"><option value="">All items</option><option value="low">Low stock</option><option value="empty">Empty (0 in stock)</option><option value="instock">In stock only</option></select>
   </div>
+  <p class="note hide" id="listNote" style="margin:0 0 8px"></p>
   <table id="stockT"><thead><tr><th>Item</th><th>Group</th><th class="num">In stock</th><th class="num">Cost</th><th class="num">Sale price</th><th class="num">Value</th></tr></thead><tbody id="list"></tbody></table>
 </section>
 
@@ -200,6 +216,11 @@ tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover{background:var(--soft)}
     <div id="grpList" class="chips" style="flex-wrap:wrap"></div>
     <div class="row"><input id="grpNew" placeholder="New group, e.g. Shoes"><button type="button" id="grpAdd" style="flex:none">Add group</button></div>
     <div class="msg" id="grpMsg"></div>
+    <h3 style="font-size:18px;margin-top:14px">Sub-categories</h3>
+    <p class="note">Smaller groups inside a group, e.g. Kids clothes › Girls, Boys, Babies.</p>
+    <div id="subList"></div>
+    <div class="row subrow"><select class="gsel" id="subGrp"></select><input id="subNew" placeholder="New sub-category"><button type="button" id="subAdd" style="flex:none">Add</button></div>
+    <div class="msg" id="subMsg"></div>
   </div>
   <div class="card" id="pwCard">
     <h2 style="font-size:22px">Passwords</h2>
@@ -242,7 +263,7 @@ const img=u=>String(u||"").startsWith(PHOTO_OK)?esc(u):"";
 const q2=n=>Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const q0=n=>Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2});
 const KIND={in:"Stock in",sale:"Sale",return:"Return",out:"Stock out",damage:"Damaged",gift:"Gift",adjust:"Correction"};
-let PW="",ROLE="",D={items:[],moves:[],groups:[],supplies:[],summary:{}},GRP="";
+let PW="",ROLE="",D={items:[],moves:[],groups:[],supplies:[],subgroups:[],summary:{}},GRP="",SUB="";
 const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
 
 async function call(action,body={}){
@@ -318,23 +339,75 @@ function askGroup(selEl,prev){
 }
 document.addEventListener("focusin",e=>{if(e.target.classList?.contains("gsel"))e.target.dataset.prev=e.target.value});
 document.addEventListener("change",e=>{const s=e.target;if(s.classList?.contains("gsel")&&s.value==="__new")askGroup(s,s.dataset.prev)});
-function refreshSelects(){document.querySelectorAll("select.gsel").forEach(s=>{const v=s.value;s.innerHTML=groupOpts(v==="__new"?"":v)})}
-
-function drawChips(){
-  const g=groupNames(),cnt=n=>D.items.filter(i=>i.active&&(n===""||i.category===n)).length;
-  if(GRP&&!g.includes(GRP))GRP="";
-  $("chips").innerHTML=[["","All"],...g.filter(n=>cnt(n)).map(n=>[n,n])].map(([v,l])=>`<button type="button" data-g="${esc(v)}" aria-pressed="${v===GRP}">${esc(l)}<small>${cnt(v)}</small></button>`).join("");
+function refreshSelects(){document.querySelectorAll("select.gsel").forEach(s=>{const v=s.value;s.innerHTML=groupOpts(v==="__new"?"":v)});document.querySelectorAll("select.ssel").forEach(syncSub)}
+/* sub-categories: saved ones for the group, plus any an item in that group already uses */
+function subNames(g){if(!g)return[];const n=(D.subgroups||[]).filter(x=>x.group_name===g).map(x=>x.name);D.items.forEach(i=>{if(i.category===g&&i.subcategory&&!n.includes(i.subcategory))n.push(i.subcategory)});return n}
+function subOpts(g,sel){if(!g||g==="__new")return `<option value="">Choose a group first</option>`;const n=subNames(g);
+  return `<option value="">${n.length?"No sub-category":"None yet"}</option>`+n.map(x=>`<option ${x===sel?"selected":""}>${esc(x)}</option>`).join("")+(ROLE!=="viewer"?`<option value="__newsub">+ New sub-category…</option>`:"")}
+/* each sub select sits in the same box as its group select */
+const grpOf=sel=>{const box=sel.closest(".srow,.in,.subrow");return box?.querySelector("select.gsel")?.value||""};
+function syncSub(sel){const v=sel.value;sel.innerHTML=subOpts(grpOf(sel),v==="__newsub"?"":v)}
+function askSub(selEl,g,prev,after){
+  $("sheetIn").innerHTML=`<h2 style="font-size:22px">New sub-category</h2><p class="note">In <b>${esc(g)}</b></p><label>Sub-category name</label><input id="nsName" placeholder="e.g. Girls"><div class="row" style="margin-top:14px"><button id="nsOk">Add</button><button class="ghost" id="nsNo">Cancel</button></div>`;
+  $("sheet").classList.remove("hide");$("nsName").focus();
+  const done=async ok=>{const n=ok?$("nsName").value.trim():"";closeSheet();
+    if(!n){if(selEl)selEl.value=prev||"";return}
+    try{await call("subgroup_add",{group:g,name:n});D.subgroups.push({id:0,group_name:g,name:n});document.querySelectorAll("select.ssel").forEach(syncSub);if(selEl)selEl.value=n;drawStock();drawGroups();toast(`Sub-category "${n}" added`);after&&after()}
+    catch(e){toast(e.message);if(selEl)selEl.value=prev||""}};
+  $("nsOk").onclick=()=>done(true);$("nsNo").onclick=()=>done(false);$("nsName").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();done(true)}};
 }
-$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(!b)return;GRP=b.dataset.g;drawChips();drawList()});
+document.addEventListener("focusin",e=>{if(e.target.classList?.contains("ssel"))e.target.dataset.prev=e.target.value});
+document.addEventListener("change",e=>{const s=e.target;
+  if(s.classList?.contains("gsel")&&s.value!=="__new"){const box=s.closest(".srow,.in,.subrow");box?.querySelectorAll("select.ssel").forEach(syncSub)}
+  if(s.classList?.contains("ssel")&&s.value==="__newsub"){const g=grpOf(s);if(!g){s.value="";return toast("Choose a group first")}askSub(s,g,s.dataset.prev)}});
+
+/* STOCK: groups → sub-categories → items */
+const NOSUB="__none";
+function tileHTML(attrs,label,its,pressed){
+  const ph=its.find(i=>img(i.image_url)),pcs=its.reduce((a,i)=>a+Math.max(i.stock,0),0);
+  const low=its.filter(i=>i.stock>0&&i.stock<=i.low_alert).length,emp=its.filter(i=>i.stock<=0).length;
+  return `<button type="button" class="tile" ${attrs} aria-pressed="${!!pressed}"><span class="ph" style="${ph?`background-image:url('${img(ph.image_url)}')`:""}">${ph?"":esc(label.slice(0,1).toUpperCase())}</span>
+  <span class="tx"><b>${esc(label)}</b><span>${its.length} item${its.length===1?"":"s"} · ${q0(pcs)} pcs</span>${low||emp?`<span class="flags">${low?`<span class="lowb">${low} low</span>`:""}${emp?`<span class="emptyb">${emp} empty</span>`:""}</span>`:""}</span></button>`;
+}
+function drawStock(){
+  const live=D.items.filter(i=>i.active),g=groupNames();
+  if(GRP&&!g.includes(GRP)&&!live.some(i=>i.category===GRP)){GRP="";SUB=""}
+  if(!GRP){
+    $("crumb").innerHTML=`<b>Groups</b>`;
+    const list=g.filter(n=>live.some(i=>i.category===n));
+    const noGrp=live.filter(i=>!i.category);
+    $("tiles").innerHTML=list.map(n=>tileHTML(`data-g="${esc(n)}"`,n,live.filter(i=>i.category===n))).join("")+(noGrp.length?tileHTML(`data-g="${NOSUB}"`,"No group",noGrp):"")
+      +(!live.length?`<p class="note" style="grid-column:1/-1">No items yet. ${ROLE==="viewer"?"":"Tap <b>+ Add items</b> or <b>+ Add supply</b> to start."}</p>`:"");
+  }else{
+    const inG=live.filter(i=>GRP===NOSUB?!i.category:i.category===GRP),subs=GRP===NOSUB?[]:subNames(GRP);
+    const noSub=inG.filter(i=>!i.subcategory);
+    $("crumb").innerHTML=`<button type="button" data-g="">← Groups</button><b>${esc(GRP===NOSUB?"No group":GRP)}</b>${SUB?`<span class="note">›</span><b style="font-size:18px">${esc(SUB===NOSUB?"Not sorted":SUB)}</b>`:""}`;
+    $("tiles").innerHTML=(subs.length||ROLE!=="viewer"?tileHTML(`data-s=""`,"All",inG,!SUB):"")
+      +subs.map(n=>tileHTML(`data-s="${esc(n)}"`,n,inG.filter(i=>i.subcategory===n),SUB===n)).join("")
+      +(subs.length&&noSub.length?tileHTML(`data-s="${NOSUB}"`,"Not sorted",noSub,SUB===NOSUB):"")
+      +(ROLE!=="viewer"&&GRP!==NOSUB?`<button type="button" class="tile add" id="addSubTile">+ Sub-category</button>`:"");
+  }
+  drawList();
+}
+$("crumb").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(b){GRP=b.dataset.g;SUB="";drawStock()}});
+$("tiles").addEventListener("click",e=>{
+  if(e.target.closest("#addSubTile"))return askSub(null,GRP,"",()=>{});
+  const g=e.target.closest("[data-g]");if(g){GRP=g.dataset.g;SUB="";drawStock();$("crumb").scrollIntoView({block:"start"});return}
+  const s=e.target.closest("[data-s]");if(s){SUB=s.dataset.s;drawStock()}});
+const drawChips=drawStock;
 
 /* stock list */
 function drawList(){
   const t=$("q").value.trim().toLowerCase(),sh=$("show").value;
-  const rows=D.items.filter(i=>i.active&&(!GRP||i.category===GRP)&&(!sh||(sh==="low"&&i.stock>0&&i.stock<=i.low_alert)||(sh==="empty"&&i.stock<=0)||(sh==="instock"&&i.stock>0))&&(!t||`${i.code||""} ${i.name} ${i.category}`.toLowerCase().includes(t)));
+  /* on the Groups screen the list only shows when searching or filtering */
+  const showAll=!GRP&&(t||sh);$("stockT").classList.toggle("hide",!GRP&&!showAll);
+  $("listNote").classList.toggle("hide",!showAll);$("listNote").textContent=showAll?"Results from all groups":"";
+  if(!GRP&&!showAll)return;
+  const rows=D.items.filter(i=>i.active&&(!GRP||(GRP===NOSUB?!i.category:i.category===GRP))&&(!SUB||(SUB===NOSUB?!i.subcategory:i.subcategory===SUB))&&(!sh||(sh==="low"&&i.stock>0&&i.stock<=i.low_alert)||(sh==="empty"&&i.stock<=0)||(sh==="instock"&&i.stock>0))&&(!t||`${i.code||""} ${i.name} ${i.category} ${i.subcategory||""}`.toLowerCase().includes(t)));
   if(!D.items.length){$("list").innerHTML=`<tr><td colspan="6" class="empty">No items yet. ${ROLE==="viewer"?"":"Tap <b>+ Add supply</b> to add your first delivery."}</td></tr>`;return}
   if(!rows.length){$("list").innerHTML=`<tr><td colspan="6" class="empty">Nothing matches.</td></tr>`;return}
   $("list").innerHTML=rows.map(i=>`<tr data-id="${i.id}"><td><div class="nm">${thumb(i.image_url)}<div>${i.code?`<span class="code">${esc(i.code)}</span> `:""}${esc(i.name)}${badge(i)}
-  <span class="m-meta">${esc(i.category)} · Cost ${q2(i.avg_cost)} · Sells ${q2(i.sale_price)}</span></div></div></td><td class="c-cat">${esc(i.category)}</td>
+  <span class="m-meta">${esc(i.category)}${i.subcategory?" › "+esc(i.subcategory):""} · Cost ${q2(i.avg_cost)} · Sells ${q2(i.sale_price)}</span></div></div></td><td class="c-cat">${esc(i.category)}${i.subcategory?`<br><span class="note">${esc(i.subcategory)}</span>`:""}</td>
   <td class="num c-st"><b>${q0(i.stock)}</b> ${esc(i.unit)}</td><td class="num c-m">${q2(i.avg_cost)}</td><td class="num c-m">${q2(i.sale_price)}</td><td class="num c-m">${q2(Math.max(i.stock,0)*i.avg_cost)}</td></tr>`).join("");
 }
 ["q","show"].forEach(id=>$(id).addEventListener("input",drawList));
@@ -343,7 +416,7 @@ $("list").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");
 function itemSheet(id){
   const i=D.items.find(x=>x.id===id);if(!i)return;
   const mv=D.moves.filter(m=>m.item_id===id).slice(0,30),ed=ROLE!=="viewer";
-  $("sheetIn").innerHTML=`<div class="row" style="align-items:start"><div><span class="code">${esc(i.code||"")}</span><h2 style="font-size:24px">${esc(i.name)}</h2><span class="note">${esc(i.category)} ${i.notes?"· "+esc(i.notes):""}</span></div>
+  $("sheetIn").innerHTML=`<div class="row" style="align-items:start"><div><span class="code">${esc(i.code||"")}</span><h2 style="font-size:24px">${esc(i.name)}</h2><span class="note">${esc(i.category)}${i.subcategory?" › "+esc(i.subcategory):""} ${i.notes?"· "+esc(i.notes):""}</span></div>
   <button class="ghost" style="flex:none" data-x>Close</button></div>
   ${img(i.image_url)?`<img class="hero" src="${img(i.image_url)}" alt="">`:""}
   <div class="big">${q0(i.stock)} <span style="font-size:18px">${esc(i.unit)}</span></div>
@@ -368,7 +441,7 @@ function editSheet(i){
   let photo=null,remove=false;
   $("sheetIn").innerHTML=`<h2 style="font-size:22px">Edit item</h2>
   <div class="srow" style="border:0;padding:0;background:none"><label class="pic ${img(i.image_url)?"has":""}" id="ePic" style="${img(i.image_url)?`background-image:url('${img(i.image_url)}')`:""}">Add photo<input type="file" accept="image/*" id="eFile"></label>
-  <div class="sf"><div class="w6"><label>Name</label><input id="eName" value="${esc(i.name)}"></div><div class="w3"><label>Group</label><select class="gsel" id="eGrp">${groupOpts(i.category)}</select></div><div class="w3"><label>Code</label><input id="eCode" value="${esc(i.code||"")}"></div></div></div>
+  <div class="sf"><div class="w6"><label>Name</label><input id="eName" value="${esc(i.name)}"></div><div class="w2"><label>Group</label><select class="gsel" id="eGrp">${groupOpts(i.category)}</select></div><div class="w2"><label>Sub-category</label><select class="ssel" id="eSub">${subOpts(i.category,i.subcategory)}</select></div><div class="w2"><label>Code</label><input id="eCode" value="${esc(i.code||"")}"></div></div></div>
   <div class="row"><div><label>Sale price (QAR)</label><input id="ePrice" type="number" step="0.01" min="0" value="${i.sale_price}"></div><div><label>Low-stock alert at</label><input id="eLow" type="number" min="0" value="${i.low_alert}"></div><div><label>Unit</label><input id="eUnit" value="${esc(i.unit)}"></div></div>
   <label>Notes</label><input id="eNotes" value="${esc(i.notes)}">
   <div class="row" style="margin-top:14px"><button id="eSave">Save</button><button class="ghost" id="eNo">Cancel</button>${img(i.image_url)?`<button class="ghost" id="eRmPic">Remove photo</button>`:""}${ROLE==="owner"?`<button class="warn" id="eDel">Delete item</button>`:""}</div>
@@ -378,14 +451,18 @@ function editSheet(i){
   if($("eRmPic"))$("eRmPic").onclick=()=>{remove=true;photo=null;$("ePic").style.backgroundImage="";$("ePic").classList.remove("has")};
   $("eNo").onclick=()=>itemSheet(i.id);
   $("eSave").onclick=async()=>{$("eMsg").textContent="";$("eSave").disabled=true;
-    try{await call("item_save",{item:{id:i.id,name:$("eName").value,category:$("eGrp").value,code:$("eCode").value,sale_price:$("ePrice").value,low_alert:$("eLow").value,unit:$("eUnit").value,notes:$("eNotes").value,image:photo||undefined,remove_image:remove}});
+    try{await call("item_save",{item:{id:i.id,name:$("eName").value,category:$("eGrp").value,subcategory:$("eSub").value==="__newsub"?"":$("eSub").value,code:$("eCode").value,sale_price:$("ePrice").value,low_alert:$("eLow").value,unit:$("eUnit").value,notes:$("eNotes").value,image:photo||undefined,remove_image:remove}});
       await load();itemSheet(i.id);toast("Item updated")}catch(x){$("eMsg").textContent=/duplicate|unique/i.test(x.message)?"That code is already used.":x.message;$("eSave").disabled=false}};
   if($("eDel"))$("eDel").onclick=async()=>{if($("eDel").textContent!=="Tap again to delete"){$("eDel").textContent="Tap again to delete";$("eMsg").textContent="This also deletes the item's history.";return}
     try{await call("item_delete",{id:i.id});closeSheet();await load();toast("Item deleted")}catch(x){$("eMsg").textContent=x.message}};
 }
 
 /* tabs */
-function tab(t){document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-current",b.dataset.t===t));
+function tab(t){
+  /* an untouched first row picks up the group / sub-category being viewed on Stock */
+  if(t==="items"){const r=$("irows");if(r.children.length===1&&!iFilled(r.firstElementChild)){r.innerHTML="";addIRow()}}
+  if(t==="supply"){const r=$("srows");if(r.children.length===1&&r.firstElementChild.dataset.mode==="new"&&!rowFilled(r.firstElementChild)){r.innerHTML="";addRow()}}
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-current",b.dataset.t===t));
   document.querySelectorAll("main>section").forEach(s=>s.classList.toggle("hide",s.id!=="t-"+t));try{scrollTo(0,0)}catch{}}
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)tab(b.dataset.t)});
 
@@ -398,7 +475,8 @@ function addRow(existing){
   <div class="sf">
     <div class="w6 oldf"><label>Item</label><select class="sItem">${itemOpts(existing)}</select></div>
     <div class="w4 newf"><label>Item name *</label><input class="sName" placeholder="e.g. Black abaya size 54"></div>
-    <div class="w2 newf"><label>Group *</label><select class="gsel sGrp">${groupOpts(GRP)}</select></div>
+    <div class="w2 newf"><label>Group *</label><select class="gsel sGrp">${groupOpts(GRP===NOSUB?"":GRP)}</select></div>
+    <div class="w2 newf"><label>Sub-category</label><select class="ssel sSub">${subOpts(GRP===NOSUB?"":GRP,SUB===NOSUB?"":SUB)}</select></div>
     <div class="newf"><label>Code</label><input class="sCode" placeholder="optional"></div>
     <div><label>Qty *</label><input class="sQty" type="number" min="0" step="1" inputmode="numeric"></div>
     <div><label>Bought at (each)</label><input class="sCost" type="number" min="0" step="0.01" inputmode="decimal"></div>
@@ -428,7 +506,7 @@ $("srows").addEventListener("change",async e=>{const d=e.target.closest(".srow")
   if(e.target.classList.contains("sItem")){d.querySelector(".sSell").value="";pickOld(d)}
   if(e.target.classList.contains("sFile")){const f=e.target.files[0];if(!f)return;
     try{d._photo=await shrink(f);const p=d.querySelector(".pic");p.style.backgroundImage=`url('${d._photo}')`;p.classList.add("has")}catch(x){toast(x.message)}}});
-$("addEmpty").onclick=()=>{const em=D.items.filter(i=>i.active&&i.stock<=0&&(!GRP||i.category===GRP));if(!em.length)return toast("No empty items");
+$("addEmpty").onclick=()=>{const em=D.items.filter(i=>i.active&&i.stock<=0&&(!GRP||GRP===NOSUB||i.category===GRP)&&(!SUB||SUB===NOSUB||i.subcategory===SUB));if(!em.length)return toast("No empty items");
   const used=new Set([...document.querySelectorAll("#srows .srow")].filter(d=>d.dataset.mode==="old").map(d=>+d.querySelector(".sItem").value));
   document.querySelectorAll("#srows .srow").forEach(d=>{if(!rowFilled(d))d.remove()});let n=0;em.forEach(i=>{if(!used.has(i.id)){addRow(i.id);n++}});toast(`${n} empty item${n===1?"":"s"} added. Fill in how many came.`)};
 $("addRow").onclick=()=>{const d=addRow();d.scrollIntoView({behavior:"smooth",block:"center"});d.querySelector(".sName").focus({preventScroll:true})};
@@ -451,7 +529,7 @@ $("supForm").addEventListener("submit",async e=>{
       let url;if(d._photo){btn.textContent=`Uploading photo ${++up} of ${nPh}…`;url=(await call("photo",{image:d._photo})).url}
       const old=d.dataset.mode==="old";
       out.push(old?{item_id:+d.querySelector(".sItem").value,qty:d.querySelector(".sQty").value,cost:d.querySelector(".sCost").value,sale_price:d.querySelector(".sSell").value,image_url:url}
-        :{name:d.querySelector(".sName").value,category:d.querySelector(".sGrp").value,code:d.querySelector(".sCode").value,qty:d.querySelector(".sQty").value,cost:d.querySelector(".sCost").value,sale_price:d.querySelector(".sSell").value,image_url:url});
+        :{name:d.querySelector(".sName").value,category:d.querySelector(".sGrp").value,subcategory:subVal(d.querySelector(".sSub")),code:d.querySelector(".sCode").value,qty:d.querySelector(".sQty").value,cost:d.querySelector(".sCost").value,sale_price:d.querySelector(".sSell").value,image_url:url});
     }
     btn.textContent="Saving…";
     const r=await call("supply",{supplier:$("supName").value,invoice:$("supInv").value,note:$("supNote").value,rows:out});
@@ -463,12 +541,13 @@ $("supForm").addEventListener("submit",async e=>{
 
 /* ADD ITEMS (empty, 0 in stock) */
 function addIRow(){
-  const last=$("irows").lastElementChild,g=last?last.querySelector(".iGrp").value:GRP;
+  const last=$("irows").lastElementChild,g=last?last.querySelector(".iGrp").value:(GRP===NOSUB?"":GRP),sb=last?subVal(last.querySelector(".iSub")):(SUB===NOSUB?"":SUB);
   const d=document.createElement("div");d.className="srow irow";
   d.innerHTML=`<label class="pic">Tap to add photo<input type="file" accept="image/*" class="iFile"></label>
   <div class="sf">
     <div class="w4"><label>Item name *</label><input class="iName" placeholder="e.g. Prayer mat velvet green"></div>
     <div class="w2"><label>Group *</label><select class="gsel iGrp">${groupOpts(g==="__new"?"":g)}</select></div>
+    <div class="w2"><label>Sub-category</label><select class="ssel iSub">${subOpts(g==="__new"?"":g,sb)}</select></div>
     <div class="w2"><label>Code</label><input class="iCode" placeholder="optional"></div>
     <div class="w2"><label>Bought at (each)</label><input class="iCost" type="number" min="0" step="0.01" inputmode="decimal"></div>
     <div class="w2"><label>Sell at (each)</label><input class="iSell" type="number" min="0" step="0.01" inputmode="decimal"></div>
@@ -477,6 +556,7 @@ function addIRow(){
   <button type="button" class="rm" title="Remove this item" aria-label="Remove this item">✕</button>`;
   $("irows").appendChild(d);iCount();return d;
 }
+const subVal=el=>el&&el.value!=="__newsub"?el.value:"";
 const iFilled=d=>d.querySelector(".iName").value.trim()||d._photo;
 function iCount(){const rows=[...document.querySelectorAll(".irow")];$("iCount").textContent=rows.filter(iFilled).length;
   rows.forEach(d=>{const c=+d.querySelector(".iCost").value||0,p=+d.querySelector(".iSell").value||0;d.querySelector(".lt").innerHTML=c&&p?`Profit per piece: <b>${q2(p-c)}</b> (${Math.round((p-c)/p*100)}%)`:""})}
@@ -497,7 +577,7 @@ $("itmForm").addEventListener("submit",async e=>{
   try{
     const out=[];let up=0;const nPh=rows.filter(d=>d._photo).length;
     for(const d of rows){let url;if(d._photo){btn.textContent=`Uploading photo ${++up} of ${nPh}…`;url=(await call("photo",{image:d._photo})).url}
-      out.push({name:d.querySelector(".iName").value,category:d.querySelector(".iGrp").value,code:d.querySelector(".iCode").value,cost:d.querySelector(".iCost").value,sale_price:d.querySelector(".iSell").value,image_url:url})}
+      out.push({name:d.querySelector(".iName").value,category:d.querySelector(".iGrp").value,subcategory:subVal(d.querySelector(".iSub")),code:d.querySelector(".iCode").value,cost:d.querySelector(".iCost").value,sale_price:d.querySelector(".iSell").value,image_url:url})}
     btn.textContent="Saving…";
     const r=await call("items_create",{rows:out});
     const failed=new Set((r.failed||[]).map(f=>f.replace(/ \(code .*\)$/,"")));
@@ -574,8 +654,17 @@ $("hlist").addEventListener("click",async e=>{const b=e.target.closest("[data-un
   undoArm=0;try{await call("undo",{id:+b.dataset.undo});await load();toast("Movement undone")}catch(err){toast(err.message)}});
 
 /* settings: groups + passwords */
-function drawGroups(){$("grpList").innerHTML=D.groups.map(g=>`<button type="button" aria-pressed="false" ${ROLE==="owner"?`data-gdel="${g.id}" title="Tap twice to delete"`:""}>${esc(g.name)}<small>${D.items.filter(i=>i.category===g.name).length}</small>${ROLE==="owner"?" ✕":""}</button>`).join("")}
+function drawGroups(){
+  const sg=D.subgroups||[],gs=[...new Set(sg.map(x=>x.group_name))];
+  $("subList").innerHTML=gs.length?gs.map(g=>`<div style="margin:6px 0"><b style="font-size:14px">${esc(g)}</b><div class="chips" style="flex-wrap:wrap;margin:4px 0 0">${sg.filter(x=>x.group_name===g).map(x=>`<button type="button" aria-pressed="false" ${ROLE==="owner"?`data-sdel="${x.id}"`:""}>${esc(x.name)}<small>${D.items.filter(i=>i.category===g&&i.subcategory===x.name).length}</small>${ROLE==="owner"?" ✕":""}</button>`).join("")}</div></div>`).join(""):`<p class="note">None yet.</p>`;
+  const v=$("subGrp").value;$("subGrp").innerHTML=groupOpts(v).replace(/<option value="__new">.*?<\/option>/,"");
+  $("grpList").innerHTML=D.groups.map(g=>`<button type="button" aria-pressed="false" ${ROLE==="owner"?`data-gdel="${g.id}" title="Tap twice to delete"`:""}>${esc(g.name)}<small>${D.items.filter(i=>i.category===g.name).length}</small>${ROLE==="owner"?" ✕":""}</button>`).join("")}
 $("grpAdd").onclick=async()=>{$("grpMsg").textContent="";try{await call("group_add",{name:$("grpNew").value});$("grpNew").value="";await load();toast("Group added")}catch(e){$("grpMsg").textContent=e.message}};
+$("subAdd").onclick=async()=>{$("subMsg").textContent="";try{await call("subgroup_add",{group:$("subGrp").value,name:$("subNew").value});$("subNew").value="";await load();toast("Sub-category added")}catch(e){$("subMsg").textContent=e.message}};
+let sArm=0;
+$("subList").addEventListener("click",async e=>{const b=e.target.closest("[data-sdel]");if(!b)return;
+  if(sArm!==+b.dataset.sdel){sArm=+b.dataset.sdel;$("subMsg").textContent="Tap it again to delete it.";return}
+  sArm=0;$("subMsg").textContent="";try{await call("subgroup_delete",{id:+b.dataset.sdel});await load();toast("Sub-category deleted")}catch(x){$("subMsg").textContent=x.message}});
 let gArm=0;
 $("grpList").addEventListener("click",async e=>{const b=e.target.closest("[data-gdel]");if(!b)return;
   if(gArm!==+b.dataset.gdel){gArm=+b.dataset.gdel;$("grpMsg").textContent="Tap the group again to delete it.";return}
