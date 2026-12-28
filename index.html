@@ -81,6 +81,7 @@ details summary{cursor:pointer;color:var(--mute);font-weight:600;padding:6px 0}
 .ph{direction:ltr;unicode-bidi:isolate;display:inline-block}.amt{direction:ltr;unicode-bidi:isolate}
 .ib.chat{position:relative}.ib.chat i{position:absolute;top:-6px;inset-inline-end:-6px;background:var(--rouge);color:#fff;font-style:normal;font-size:11px;font-weight:700;border-radius:99px;min-width:18px;padding:1px 5px;line-height:16px}
 #chp{position:fixed;inset:0;background:var(--bg);z-index:60;display:none;flex-direction:column}#chp.on{display:flex}
+#mpp{position:fixed;inset:0;background:var(--bg);z-index:61;display:none;flex-direction:column}#mpp.on{display:flex}#mpp .ch{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;background:var(--plum);color:#fff}#mpp .ch h2{margin:0;flex:1;color:#fff;font-size:19px}#mpx{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.4);color:#fff;font-size:18px;min-width:44px}#mpb{flex:1;overflow:auto;padding:12px 14px calc(30px + env(safe-area-inset-bottom))}.mchips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}.mchips button{flex:none;border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 13px;font-weight:600;font-size:14px}.mchips button[aria-pressed=true]{background:var(--plum);color:#fff;border-color:var(--plum)}.mrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.mrow .g{flex:1}.mpill{background:var(--plumsoft);color:var(--plum);border-radius:99px;padding:2px 9px;font-size:13px;font-weight:600}
 #chp .ch{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--plum);color:#fff}#chp .ch h2{margin:0;font-size:18px;flex:1;color:#fff}
 #chx{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.4);color:#fff;font-size:18px;min-width:44px}
 #chm{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
@@ -102,12 +103,13 @@ details summary{cursor:pointer;color:var(--mute);font-weight:600;padding:6px 0}
 <div class="banner" id="banner" role="status"></div>
 <main id="app"></main>
 <div class="toast" id="toast" role="status"></div>
+<div id="mpp" role="dialog" aria-modal="true"><div class="ch"><h2 id="mpt"></h2><button class="ib" id="mpx" type="button">✕</button></div><div id="mpb"></div></div>
 <div id="chp" role="dialog" aria-modal="true"><div class="ch"><h2 id="cht"></h2><button class="ib" id="chx" type="button">✕</button></div><div id="chm"></div><form id="chf"><textarea id="chi" dir="auto" maxlength="1000"></textarea><button class="btn pri" id="chs"></button></form></div>
 <script>
 {
 const API = "https://odikbdiciiivncabqyeo.supabase.co/functions/v1/driver-api";
 const T = {
-  en:{repl:"Replacement",gift:"Gift",test:"TEST",min:"min",upcoming:"Upcoming deliveries",upcomingSub:"Not for today. They move to Today on their day.",ordersN:"orders",order1:"order",tomorrowD:"Tomorrow",moved:"Date changed",ordersW:"cash orders",earned:"My pay",lastPay:"Last paid",withMeS:"With me",deposited:"Deposited",withMe:"Cash with me",withMeSub:"Cash from delivered orders not handed to the office yet",lastHand:"Last handed to office",todayW:"Today",monthW:"This month",delivW:"Orders delivered",
+  en:{mapB:"My delivery areas",mapT:"📍 My delivery areas",mapSub:"Where you delivered, from the locations customers sent.",rToday:"Today",rYest:"Yesterday",rWeek:"Last 7 days",rMonth:"This month",rAll:"All",areas:"Areas",locHist:"Location history",noArea:"No area written",noPin:"no pin",onMap:"on the map",noPinN:"without a location pin",delivN:"deliveries",deliv1:"delivery",noDeliv:"No deliveries in this period.",loading:"Loading…",mapErr:"The map could not load",openMap:"Map",repl:"Replacement",gift:"Gift",test:"TEST",min:"min",upcoming:"Upcoming deliveries",upcomingSub:"Not for today. They move to Today on their day.",ordersN:"orders",order1:"order",tomorrowD:"Tomorrow",moved:"Date changed",ordersW:"cash orders",earned:"My pay",lastPay:"Last paid",withMeS:"With me",deposited:"Deposited",withMe:"Cash with me",withMeSub:"Cash from delivered orders not handed to the office yet",lastHand:"Last handed to office",todayW:"Today",monthW:"This month",delivW:"Orders delivered",
   chatT:"Chat with Rivan Scents",chatPh:"Write a message",send:"Send",chatEmpty:"No messages yet. Write to the office here.",chatNew:"New message from the office",seen:"seen",
   title:"Driver",pin:"Enter your PIN",open:"Open",wrong:"Wrong PIN",today:"Today's deliveries",todo:"to deliver",done:"done today",cash:"QAR collected",
     noOrders:"No orders to deliver right now. New ones appear here by themselves.",taken:"I took it",onway:"On the way",confirmed:"Waiting for pickup",
@@ -118,7 +120,7 @@ const T = {
     needPay:"Choose cash or transfer",needProof:"Upload the transfer picture first",order:"Order",items:"bottles",
     heading:"▶ Heading here",headingNow:"Heading here since",pickFirst:"Choose which order you are going to first",answered:"✓ Answered",noAnswer:"✗ No answer",didAnswer:"Did the customer answer?",
     arrived:"📍 I arrived",ev_call:"Called",ev_whatsapp:"WhatsApp",ev_answered:"Answered",ev_no_answer:"No answer",ev_arrived:"Arrived",ev_heading:"Heading",next:"Next",route:"My route",routeHelp:"Put your orders in the order you will deliver them: first at the top.",saveRoute:"Save my route",changeRoute:"Change",stop:"Stop",routeFirst:"Save your route first",accept:"✅ Order accepted",changed:"✏️ Perfumes changed for order",kRep:"🔁 Replacement",kPick:"↩️ Pick up return",doCollect:"Collect from the customer",doGive:"Give back to the customer",doBring:"Bring",forOrder:"for order",done2:"✅ Done",nOn:"🔔 Notifications on for this phone",nBlocked:"Notifications are blocked. Allow them for this app in your phone settings.",nIos:"On iPhone: tap Share, then Add to Home Screen, open the app from the home screen and tap 🔔 again.",nNo:"This phone's browser can't receive notifications. Use Chrome or Safari.",locNew:"🔄 New location sent",locToast:"New location for order",ev_location:"New location",accepted:"✅ Accepted at",handed:"Handed to you at",ev_accepted:"Accepted",ev_handed:"Handed over"},
-  ar:{repl:"استبدال",gift:"هدية",test:"تجربة",min:"دقيقة",upcoming:"توصيلات قادمة",upcomingSub:"ليست لليوم. تنتقل إلى اليوم في موعدها.",ordersN:"طلبات",order1:"طلب",tomorrowD:"غداً",moved:"تم تغيير الموعد",ordersW:"طلبات كاش",earned:"أجري",lastPay:"آخر دفعة لي",withMeS:"معي",deposited:"تم الإيداع",withMe:"الكاش معي",withMeSub:"كاش الطلبات المسلّمة ولم يُسلَّم للمكتب بعد",lastHand:"آخر تسليم للمكتب",todayW:"اليوم",monthW:"هذا الشهر",delivW:"طلبات تم توصيلها",
+  ar:{mapB:"مناطق توصيلي",mapT:"📍 مناطق توصيلي",mapSub:"الأماكن التي وصّلت إليها، من المواقع التي أرسلها الزبائن.",rToday:"اليوم",rYest:"أمس",rWeek:"آخر 7 أيام",rMonth:"هذا الشهر",rAll:"الكل",areas:"المناطق",locHist:"سجل المواقع",noArea:"بدون منطقة",noPin:"بدون موقع",onMap:"على الخريطة",noPinN:"بدون موقع",delivN:"توصيلات",deliv1:"توصيلة",noDeliv:"لا توجد توصيلات في هذه الفترة.",loading:"جاري التحميل…",mapErr:"تعذر تحميل الخريطة",openMap:"الخريطة",repl:"استبدال",gift:"هدية",test:"تجربة",min:"دقيقة",upcoming:"توصيلات قادمة",upcomingSub:"ليست لليوم. تنتقل إلى اليوم في موعدها.",ordersN:"طلبات",order1:"طلب",tomorrowD:"غداً",moved:"تم تغيير الموعد",ordersW:"طلبات كاش",earned:"أجري",lastPay:"آخر دفعة لي",withMeS:"معي",deposited:"تم الإيداع",withMe:"الكاش معي",withMeSub:"كاش الطلبات المسلّمة ولم يُسلَّم للمكتب بعد",lastHand:"آخر تسليم للمكتب",todayW:"اليوم",monthW:"هذا الشهر",delivW:"طلبات تم توصيلها",
   chatT:"محادثة مع ريفان سنتس",chatPh:"اكتب رسالة",send:"إرسال",chatEmpty:"لا توجد رسائل بعد. اكتب للمكتب هنا.",chatNew:"رسالة جديدة من المكتب",seen:"تمت القراءة",
   title:"المندوب",pin:"أدخل الرقم السري",open:"دخول",wrong:"الرقم السري غير صحيح",today:"توصيلات اليوم",todo:"للتوصيل",done:"تم اليوم",cash:"ر.ق المحصّلة",
     noOrders:"لا توجد طلبات للتوصيل الآن. الطلبات الجديدة تظهر هنا تلقائياً.",taken:"استلمت الطلب",onway:"في الطريق",confirmed:"بانتظار الاستلام",
@@ -177,6 +179,7 @@ function render(){
   ${[["delivW",x=>x.delivered,1],["cashB",x=>qar(x.cash)],["transfer",x=>qar(x.transfer)]].map(([k,f,m])=>`<tr style="border-top:1px solid var(--line)"><td style="padding:6px 0">${esc(t(k))}</td><td><b class="ph">${esc(f(me.today))}</b></td><td>${m?`<b class="ph">${esc(f(me.month))}</b>`:""}</td></tr>`).join("")}
   <tr style="border-top:2px solid var(--gold)"><td style="padding:8px 0"><b>💰 ${esc(t("earned"))}</b></td><td><b class="ph" style="color:var(--green)">${esc(qar((me.earned||{}).today))}</b></td><td><b class="ph" style="color:var(--green)">${esc(qar((me.earned||{}).month))}</b></td></tr></table>
   </div>`:""}
+  <button type="button" class="card tap" data-map="1" style="width:100%;display:flex;align-items:center;gap:10px;text-align:start;margin-top:12px;font-weight:600"><span style="font-size:20px">📍</span><span style="flex:1">${esc(t("mapB"))}</span><span class="sub">›</span></button>
   <h2>${esc(t("today"))}</h2>
   ${todo.length>1?routePanel(todo):""}
   ${todo.length&&!activeId&&!needRoute&&!routeEdit?`<div class="install" style="background:var(--plumsoft);border-color:#dcc8e4"><b>${esc(t("pickFirst"))}</b></div>`:""}
@@ -289,6 +292,29 @@ async function enablePush(){
     const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
     await api({do:"push_sub",sub:sub.toJSON()});chime();toast(t("nOn"));markBell()}catch(e){toast(e.message)}}
 async function refreshSub(){try{if(pin&&"Notification" in window&&Notification.permission==="granted"&&"serviceWorker" in navigator){const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub)await api({do:"push_sub",sub:sub.toJSON()})}}catch(e){}}
+/* delivery areas map: only this driver's own deliveries */
+let mp={range:"today",items:null,err:""},mpMap=null,leafP=null;
+const qDay=n=>{const d=new Date(Date.now()+3*3600e3);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+function mpSpan(){const t0=qDay(0);switch(mp.range){case"yesterday":return[qDay(-1),qDay(-1)];case"week":return[qDay(-6),t0];case"month":return[t0.slice(0,8)+"01",t0];case"all":return["",""];default:return[t0,t0]}}
+function leafLoad(){if(window.L)return Promise.resolve();if(leafP)return leafP;const c=document.createElement("link");c.rel="stylesheet";c.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css";document.head.appendChild(c);
+  leafP=new Promise((ok,no)=>{const e=document.createElement("script");e.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";e.onload=ok;e.onerror=()=>{leafP=null;no(new Error(t("mapErr")))};document.head.appendChild(e)});return leafP}
+function mpOpen(){$("#mpt").textContent=t("mapT");$("#mpp").classList.add("on");mpLoad()}
+function mpClose(){$("#mpp").classList.remove("on");try{mpMap&&mpMap.remove()}catch(e){}mpMap=null}
+async function mpLoad(){mp.items=null;mp.err="";mpDraw();const[f,to]=mpSpan();try{const r=await api({do:"map",from:f,to});mp.items=Array.isArray(r)?r:[]}catch(e){mp.err=e.message;mp.items=[]}mpDraw()}
+function mpDraw(){const it=mp.items||[],pins=it.filter(x=>x.lat!=null&&x.lng!=null),by={};it.forEach(x=>{const k=(x.area||"").trim()||"—";(by[k]=by[k]||[]).push(x)});
+  const areas=Object.entries(by).sort((a,b)=>b[1].length-a[1].length),loc=lang==="ar"?"ar":"en-GB";
+  const fd=d=>new Date(d+"T12:00:00Z").toLocaleDateString(loc,{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"});
+  const R=[["today","rToday"],["yesterday","rYest"],["week","rWeek"],["month","rMonth"],["all","rAll"]];
+  $("#mpb").innerHTML=`<p class="sub" style="margin:0 0 8px">${esc(t("mapSub"))}</p><div class="mchips">${R.map(([k,l])=>`<button type="button" data-mr="${k}" aria-pressed="${mp.range===k}">${esc(t(l))}</button>`).join("")}</div>
+  ${mp.items===null?`<p class="sub">${esc(t("loading"))}</p>`:mp.err?`<p style="color:var(--rouge)">${esc(mp.err)}</p>`:`<div id="mpm" style="height:300px;border-radius:14px;border:1px solid var(--line);margin:8px 0;background:#eef1f4" dir="ltr"></div>
+  <p class="sub" style="margin:0 0 10px">${it.length} ${esc(t(it.length===1?"deliv1":"delivN"))} · ${pins.length} ${esc(t("onMap"))}${it.length-pins.length?` · ${it.length-pins.length} ${esc(t("noPinN"))}`:""}</p>
+  ${it.length?`<h2 style="margin:10px 0 2px">${esc(t("areas"))}</h2>${areas.map(([a,xs])=>`<div class="mrow"><b class="g" dir="auto">${esc(a==="—"?t("noArea"):a)}</b><span class="mpill">${xs.length} ${esc(t(xs.length===1?"order1":"ordersN"))}</span></div>`).join("")}
+  <h2 style="margin:16px 0 2px">${esc(t("locHist"))}</h2>${it.map(x=>`<div class="mrow"><span class="g"><b dir="ltr">#${x.id}</b> · <span dir="auto">${esc(x.area||t("noArea"))}</span> <span class="sub">· ${esc(fd(x.day))}</span></span>${x.lat!=null?`<a class="ib" style="text-decoration:none" target="_blank" rel="noopener" href="https://maps.google.com/?q=${x.lat},${x.lng}">📍 ${esc(t("openMap"))}</a>`:`<span class="sub">${esc(t("noPin"))}</span>`}</div>`).join("")}`:`<p class="sub">${esc(t("noDeliv"))}</p>`}`}`;
+  if(mp.items&&!mp.err)leafLoad().then(()=>mpPaint(pins)).catch(e=>{const m=$("#mpm");if(m)m.innerHTML=`<p class="sub" style="padding:12px">${esc(e.message)}</p>`})}
+function mpPaint(pins){const el=$("#mpm");if(!el)return;try{mpMap&&mpMap.remove()}catch(e){}
+  mpMap=L.map(el).setView([25.29,51.5],10);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(mpMap);
+  const pts=[],td=qDay(0);pins.forEach(x=>{const ll=[x.lat,x.lng];pts.push(ll);L.circleMarker(ll,{radius:8,color:"#fff",weight:2,fillColor:x.day===td?"#b8912f":"#5b2a6e",fillOpacity:.95}).addTo(mpMap).bindPopup(`<b>#${x.id}</b> · ${esc(x.area||"")}<br>${esc(x.day)}`)});
+  if(pts.length===1)mpMap.setView(pts[0],13);else if(pts.length)mpMap.fitBounds(pts,{padding:[24,24],maxZoom:14});setTimeout(()=>{try{mpMap&&mpMap.invalidateSize()}catch(e){}},200)}
 let chUnread=null,chOpen=false,chN=0,chIn=0,chTimer=null;
 function setUnread(n){const el=$("#cbn");if(!el)return;if(chUnread!=null&&n>chUnread&&!chOpen){chime();toast("💬 "+t("chatNew"))}chUnread=n;el.textContent=n;el.hidden=!n||chOpen}
 async function chatLoad(first){try{const ms=await api({do:"chat_list"});if(!chOpen)return;const box=$("#chm");
@@ -329,7 +355,7 @@ document.addEventListener("change",async e=>{
   try{busy=true;toast("…");const d=await shrink(e.target.files[0]);await api({do:"proof",order_id:open,img:d});form.proof=d;busy=false;render();toast(t("uploaded"))}
   catch(err){busy=false;toast(err.message)}
 });
-const BUILD="d20";
+const BUILD="d21";
 async function checkUpdate(){try{const r=await fetch("./index.html?v="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="([^"]+)"/);if(m&&m[1]!==BUILD)location.reload()}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});setInterval(checkUpdate,10*60*1000);
 let showDone=false;
@@ -343,6 +369,9 @@ document.addEventListener("click",async e=>{
   if(b.id==="nb"){enablePush();return}
   if(b.id==="cb"){chatOpen();return}
   if(b.id==="chx"){chatClose();return}
+  if(b.id==="mpx"){mpClose();return}
+  if(b.dataset.map){mpOpen();return}
+  if(b.dataset.mr){mp.range=b.dataset.mr;mpLoad();return}
   if(b.id==="chs")return;
   if(b.dataset.pay){form.pay=b.dataset.pay;render();return}
   if(b.dataset.q){const[id,n]=b.dataset.q.split("|");const o=orders.find(x=>x.id===open);const it=o.items.find(i=>String(i.id)===id);form.lines=form.lines||{};const cur=form.lines[id]??it.qty;form.lines[id]=Math.min(Math.max(cur+Number(n),0),it.qty);render();return}
