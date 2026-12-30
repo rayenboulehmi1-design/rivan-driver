@@ -148,7 +148,7 @@ tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover{background:var(--soft)}
 </style>
 <section id="t-items" class="hide">
   <div class="card">
-    <h2 style="font-size:24px">Add items</h2>
+    <div class="row" style="justify-content:space-between"><h2 style="font-size:24px;flex:1">Add items</h2><button type="button" id="aiItems" style="flex:none">📷 Add with AI camera</button></div>
     <p class="note" style="margin:4px 0 0">Build your list of products: photo, name, group and prices. Type how many units you have in <b>Qty</b> (for items with colours, a Qty for each colour; the total adds up by itself). Leave it empty to save with 0 in stock. When goods arrive, use <b>+ Add supply → Add all empty items</b> and type how many came.</p>
   </div>
   <form id="itmForm">
@@ -168,7 +168,7 @@ tbody tr[data-id]{cursor:pointer}tbody tr[data-id]:hover{background:var(--soft)}
       <datalist id="supList"></datalist>
     </div>
     <div id="srows"></div>
-    <div class="row" style="margin-top:12px"><button type="button" class="ghost" id="addRow">+ Add another item</button><button type="button" class="ghost" id="addEmpty">+ Add all empty items</button><button type="button" class="ghost" id="scanSup">📷 Scan to restock</button></div>
+    <div class="row" style="margin-top:12px"><button type="button" class="ghost" id="addRow">+ Add another item</button><button type="button" class="ghost" id="addEmpty">+ Add all empty items</button><button type="button" class="ghost" id="scanSup">📷 Scan to restock</button><button type="button" class="ghost" id="aiSup">🤖 AI camera</button></div>
     <div class="stot"><div><span class="note">Total paid</span><br><b id="supTotal">0.00 QAR</b></div><div><span class="note">Will sell for</span><br><b id="supSell">0.00 QAR</b></div><div><span class="note">Expected profit</span><br><b id="supProfit" style="color:var(--ok)">0.00 QAR</b></div><button id="supSave" style="flex:none;min-width:150px">Save supply</button></div>
     <div class="msg" id="supMsg"></div>
   </form>
@@ -518,6 +518,88 @@ async function scan(onFound){
     let busy=false;await scanner.start({facingMode:"environment"},{fps:10,qrbox:(w,h)=>({width:Math.min(300,w*0.9),height:Math.min(140,h*0.6)})},async t=>{if(busy)return;busy=true;if(!(await hit(t)))setTimeout(()=>busy=false,1200)},()=>{});
   }catch(e){$("scanMsg").textContent="Camera not available here. Type the barcode instead."}
 }
+
+/* ===== AI CAMERA: recognises an item from a photo, free, on the phone (MobileCLIP) ===== */
+const AI={};
+const b64i8=b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const sc=new DataView(u.buffer).getFloat32(0,true),v=new Float32Array(u.length-4);const i8=new Int8Array(u.buffer,4);for(let i=0;i<v.length;i++)v[i]=i8[i]*sc;return v};
+const i8b64=v=>{let m=0;for(const x of v)m=Math.max(m,Math.abs(x));m=m||1;const u=new Uint8Array(v.length+4);new DataView(u.buffer).setFloat32(0,m/127,true);const i8=new Int8Array(u.buffer,4);for(let i=0;i<v.length;i++)i8[i]=Math.round(v[i]/m*127);let s="";for(const c of u)s+=String.fromCharCode(c);return btoa(s)};
+const dotv=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s};
+const softmax=xs=>{const m=Math.max(...xs),e=xs.map(x=>Math.exp(100*(x-m))),t=e.reduce((a,b)=>a+b,0);return e.map(x=>x/t)};
+async function aiLoad(onProg){
+  if(AI.vis)return;
+  const files={},prog=p=>{if(p.status==="progress"&&p.total){files[p.file]=[p.loaded,p.total];const l=Object.values(files).reduce((a,x)=>a+x[0],0),t=Object.values(files).reduce((a,x)=>a+x[1],0);onProg&&onProg(Math.round(l/t*100))}};
+  const [T,lab]=await Promise.all([import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1"),fetch("ai-labels.json").then(r=>{if(!r.ok)throw new Error("AI labels missing");return r.json()})]);
+  T.env.allowLocalModels=false;
+  AI.lab=lab;AI.T=lab.types.map(t=>b64i8(t[3]));AI.C=lab.combos.map(r=>r.map(b64i8));AI.Raw=T.RawImage;
+  AI.proc=await T.AutoProcessor.from_pretrained(lab.model,{progress_callback:prog});
+  AI.vis=await T.CLIPVisionModelWithProjection.from_pretrained(lab.model,{dtype:"fp16",progress_callback:prog});
+}
+async function aiEmbed(src){const im=await AI.Raw.fromURL(src);const {image_embeds}=await AI.vis(await AI.proc(im));const v=Float32Array.from(image_embeds.data);let n=0;for(const x of v)n+=x*x;n=Math.sqrt(n)||1;for(let i=0;i<v.length;i++)v[i]/=n;return v}
+function aiGuess(e){
+  const tp=softmax(AI.T.map(t=>dotv(e,t))).map((p,i)=>[p,i]).sort((a,b)=>b[0]-a[0]).slice(0,4);
+  const colsFor=ti=>softmax(AI.C[ti].map(c=>dotv(e,c))).map((p,i)=>[p,i]).sort((a,b)=>b[0]-a[0]).slice(0,4);
+  return {types:tp,colsFor};
+}
+/* items already in stock that look like the photo */
+function aiSimilar(e){const out=[];for(const i of D.items){if(!i.active||!i.embed||isParent(i))continue;try{out.push([dotv(e,b64i8(i.embed)),i])}catch{}}
+  return out.sort((a,b)=>b[0]-a[0]).filter(([s])=>s>=0.8).slice(0,3)}
+/* find the Layali group that fits the recognised type */
+function aiGroup(ti){const hints=AI.lab.types[ti][2]||[],gs=groupNames();for(const h of hints){const g=gs.find(n=>n.toLowerCase().includes(h));if(g)return g}return ""}
+/* photos saved before the AI existed get their fingerprint now, a few at a time */
+async function aiBackfill(){if(ROLE==="viewer"||AI.backfilling)return;AI.backfilling=true;
+  try{const todo=D.items.filter(i=>i.active&&img(i.image_url)&&!i.embed).slice(0,20),list=[];
+    for(const i of todo){try{const v=await aiEmbed(i.image_url);const e=i8b64(v);i.embed=e;list.push({id:i.id,embed:e})}catch{}}
+    if(list.length)await call("embed_save",{list})}catch{}finally{AI.backfilling=false}}
+function aiCamera(mode){
+  const inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.setAttribute("capture","environment");
+  inp.onchange=async()=>{const f=inp.files[0];if(!f)return;let photo;try{photo=await shrink(f)}catch(x){return toast(x.message)}aiRun(photo,mode)};
+  inp.click();
+}
+async function aiRun(photo,mode){
+  $("sheetIn").innerHTML=`<h2 style="font-size:22px">🤖 Recognising…</h2><img class="hero" src="${photo}" alt=""><p class="note" id="aiStat">${AI.vis?"Looking at the photo…":"Getting the AI ready. The first time it downloads about 25 MB, then it's saved on this phone."}</p><div class="msg" id="aiMsg"></div>`;
+  $("sheet").classList.remove("hide");$("sheetIn").onclick=null;
+  let e;try{await aiLoad(p=>{const s=$("aiStat");if(s)s.textContent=`Downloading the AI: ${p}% (first time only)`});$("aiStat").textContent="Looking at the photo…";e=await aiEmbed(photo)}
+  catch(x){$("aiMsg").textContent="The AI couldn't start on this phone: "+x.message;return}
+  const g=aiGuess(e),sim=aiSimilar(e);let ti=g.types[0][1],col=null;
+  const L=AI.lab,pct=p=>Math.round(p*100)+"%";
+  const draw=()=>{const cols=g.colsFor(ti);if(col===null)col=cols[0][1];
+    $("sheetIn").innerHTML=`<div class="row" style="align-items:start"><h2 style="font-size:22px">🤖 Is this a <span style="color:var(--acc)">${esc(L.types[ti][0])}</span>?</h2><button class="ghost" style="flex:none" id="aiNo">Close</button></div>
+    <img class="hero" src="${photo}" alt="">
+    ${sim.length?`<div class="card" style="padding:12px"><b>You may already have this:</b>${sim.map(([sc,i])=>{const par=i.parent_id?D.items.find(x=>x.id===i.parent_id):null;return `<div class="row" style="margin-top:8px;flex-wrap:nowrap">${thumb(i.image_url)}<div style="flex:1"><b>${esc(dname(i))}</b><br><span class="note">${q0(i.stock)} in stock · ${pct(sc)} alike</span></div><button type="button" style="flex:none;min-height:38px" data-rest="${i.id}">Restock</button>${ROLE!=="viewer"?`<button type="button" class="ghost" style="flex:none;min-height:38px" data-newc="${par?par.id:i.id}">New colour</button>`:""}</div>`}).join("")}</div>`:""}
+    <label>What is it?</label><div class="chips" style="flex-wrap:wrap">${g.types.map(([p,i])=>`<button type="button" data-ty="${i}" aria-pressed="${i===ti}">${esc(L.types[i][0])} <small>${pct(p)}</small></button>`).join("")}<button type="button" data-ty="other" aria-pressed="false">Something else…</button></div>
+    <input id="aiName" class="${g.types.some(([,i])=>i===ti)?"hide":""}" placeholder="Type what it is" value="">
+    <label>Colour</label><div class="chips" style="flex-wrap:wrap">${cols.map(([p,i])=>`<button type="button" data-co="${i}" aria-pressed="${i===col}">${esc(L.colours[i][0])} <small>${pct(p)}</small></button>`).join("")}<button type="button" data-co="other" aria-pressed="${col===-1}">Other…</button><button type="button" data-co="none" aria-pressed="${col===-2}">No colour</button></div>
+    <input id="aiCol" class="${col===-1?"":"hide"}" placeholder="Type the colour">
+    <div class="row subrow"><div><label>Group</label><select class="gsel" id="aiGrp">${groupOpts(aiGroup(ti))}</select></div><div><label>Sub-category</label><select class="ssel" id="aiSub">${subOpts(aiGroup(ti),"")}</select></div></div>
+    <div class="row" style="margin-top:14px"><button id="aiYes">✓ Yes, add it${mode==="supply"?" to the supply":""}</button><button class="ghost" id="aiRetake">📷 Retake</button></div><div class="msg" id="aiMsg"></div>`;};
+  draw();
+  $("sheetIn").onclick=ev=>{
+    const t=ev.target.closest("[data-ty]");if(t){if(t.dataset.ty==="other"){$("aiName").classList.remove("hide");$("aiName").focus();t.parentElement.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b===t));ti=-1;return}ti=+t.dataset.ty;col=null;draw();return}
+    const c=ev.target.closest("[data-co]");if(c){col=c.dataset.co==="other"?-1:c.dataset.co==="none"?-2:+c.dataset.co;c.parentElement.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b===c));$("aiCol").classList.toggle("hide",col!==-1);if(col===-1)$("aiCol").focus();return}
+    if(ev.target.closest("#aiNo"))return closeSheet();
+    if(ev.target.closest("#aiRetake"))return aiCamera(mode);
+    const r=ev.target.closest("[data-rest]");if(r){closeSheet();tab("supply");const it=D.items.find(x=>x.id===+r.dataset.rest);
+      const ex=[...document.querySelectorAll("#srows .srow")].find(d=>d.dataset.mode==="old"&&+d.querySelector(".sItem").value===it.id);
+      if(ex){ex.querySelector(".sQty").focus();return}document.querySelectorAll("#srows .srow").forEach(d=>{if(!rowFilled(d))d.remove()});const d=addRow(it.id);d.querySelector(".sQty").focus();toast(`Restocking ${dname(it)}: type how many came`);return}
+    const nc=ev.target.closest("[data-newc]");if(nc){const p=D.items.find(x=>x.id===+nc.dataset.newc);const cname=colName();optionSheet(p);const o=document.querySelector(".orow");
+      if(o){o.querySelector(".oName").value=cname;o._photo=photo;o._embed=i8b64(e);const pc=o.querySelector(".pic");pc.style.backgroundImage=`url('${photo}')`;pc.classList.add("has");o.querySelector(".oQty").focus()}return}
+    if(ev.target.closest("#aiYes"))aiAccept();
+  };
+  const colName=()=>col===-1?$("aiCol").value.trim():col>=0?L.colours[col][0]:"";
+  const aiAccept=()=>{const name=ti===-1?$("aiName").value.trim():L.types[ti][0];if(!name)return $("aiMsg").textContent="Type what it is.";
+    const grp=$("aiGrp").value==="__new"?"":$("aiGrp").value,sub=subVal($("aiSub")),cname=colName(),em=i8b64(e);closeSheet();
+    if(mode==="supply"){tab("supply");document.querySelectorAll("#srows .srow").forEach(d=>{if(!rowFilled(d))d.remove()});const d=addRow();
+      d.querySelector(".sName").value=cname?`${name} - ${cname}`:name;const gs=d.querySelector(".sGrp");gs.value=grp;syncSub(d.querySelector(".sSub"));d.querySelector(".sSub").value=sub;
+      d._photo=photo;d._embed=em;const pc=d.querySelector(".pic");pc.style.backgroundImage=`url('${photo}')`;pc.classList.add("has");d.querySelector(".sQty").focus();supTotals();toast("Filled in. Type the qty and prices.");return}
+    tab("items");const r=$("irows");if(r.children.length===1&&!iFilled(r.firstElementChild))r.innerHTML="";const d=addIRow();
+    d.querySelector(".iName").value=name;d.querySelector(".iGrp").value=grp;syncSub(d.querySelector(".iSub"));d.querySelector(".iSub").value=sub;
+    d._photo=photo;d._embed=em;const pc=d.querySelector(".pic");pc.style.backgroundImage=`url('${photo}')`;pc.classList.add("has");
+    if(cname){d.querySelector(".iHasOpt").checked=true;d.querySelector(".iOpts").classList.remove("hide");d.querySelector(".iOptAdd").classList.remove("hide");addIOpt(d);const o=d.querySelector(".iopt");o.querySelector(".ioName").value=cname;o._photo=photo;o._embed=em;const op=o.querySelector(".pic");op.style.backgroundImage=`url('${photo}')`;op.classList.add("has");o.querySelector(".ioQty").focus()}
+    else d.querySelector(".iQty").focus();
+    iCount();d.scrollIntoView({block:"center"});toast("Filled in. Add the qty and prices.");};
+  setTimeout(aiBackfill,500);
+}
+
 /* main item with options: a card for each colour / size */
 function parentSheet(p){
   const v=prodView(p),ed=ROLE!=="viewer";
@@ -558,7 +640,7 @@ function optionSheet(p){
     if(conv&&!$("oFirst").value.trim())return $("oMsg").textContent="Say which colour / size your current stock is.";
     const b=$("oSave");b.disabled=true;
     try{const opts=[];for(const d of rows){let url;if(d._photo){b.textContent="Uploading photos…";url=(await call("photo",{image:d._photo})).url}
-        opts.push({variant:d.querySelector(".oName").value,qty:d.querySelector(".oQty").value,code:d.querySelector(".oCode").value,sale_price:d.querySelector(".oPrice").value,image_url:url})}
+        opts.push({embed:d._embed||"",variant:d.querySelector(".oName").value,qty:d.querySelector(".oQty").value,code:d.querySelector(".oCode").value,sale_price:d.querySelector(".oPrice").value,image_url:url})}
       b.textContent="Saving…";const r=await call("option_add",{item_id:p.id,options:opts,first_variant:conv?$("oFirst").value:""});
       await load();itemSheet(p.id);toast(`${r.added} option${r.added===1?"":"s"} added`)}
     catch(x){$("oMsg").textContent=x.message;b.disabled=false;b.textContent="Save options"}};
@@ -638,6 +720,8 @@ $("srows").addEventListener("change",async e=>{const d=e.target.closest(".srow")
   if(e.target.classList.contains("sItem")){d.querySelector(".sSell").value="";pickOld(d)}
   if(e.target.classList.contains("sFile")){const f=e.target.files[0];if(!f)return;
     try{d._photo=await shrink(f);const p=d.querySelector(".pic");p.style.backgroundImage=`url('${d._photo}')`;p.classList.add("has")}catch(x){toast(x.message)}}});
+$("aiSup").onclick=()=>aiCamera("supply");
+$("aiItems").onclick=()=>aiCamera("items");
 $("scanSup").onclick=()=>scan(it=>{closeSheet();if(isParent(it))return toast("Scan the colour / size label, not the main item");
   const ex=[...document.querySelectorAll("#srows .srow")].find(d=>d.dataset.mode==="old"&&+d.querySelector(".sItem").value===it.id);
   if(ex){const q=ex.querySelector(".sQty");q.value=(+q.value||0)+1;supTotals()}else{document.querySelectorAll("#srows .srow").forEach(d=>{if(!rowFilled(d))d.remove()});const d=addRow(it.id);d.querySelector(".sQty").value=1;supTotals()}
@@ -665,7 +749,7 @@ $("supForm").addEventListener("submit",async e=>{
       let url;if(d._photo){btn.textContent=`Uploading photo ${++up} of ${nPh}…`;url=(await call("photo",{image:d._photo})).url}
       const old=d.dataset.mode==="old";
       out.push(old?{item_id:+d.querySelector(".sItem").value,qty:d.querySelector(".sQty").value,cost:d.querySelector(".sCost").value,sale_price:d.querySelector(".sSell").value,image_url:url}
-        :{name:d.querySelector(".sName").value,category:d.querySelector(".sGrp").value,subcategory:subVal(d.querySelector(".sSub")),code:d.querySelector(".sCode").value,qty:d.querySelector(".sQty").value,cost:d.querySelector(".sCost").value,sale_price:d.querySelector(".sSell").value,image_url:url});
+        :{name:d.querySelector(".sName").value,category:d.querySelector(".sGrp").value,subcategory:subVal(d.querySelector(".sSub")),code:d.querySelector(".sCode").value,qty:d.querySelector(".sQty").value,cost:d.querySelector(".sCost").value,sale_price:d.querySelector(".sSell").value,image_url:url,embed:d._embed||""});
     }
     btn.textContent="Saving…";
     const r=await call("supply",{supplier:$("supName").value,invoice:$("supInv").value,note:$("supNote").value,rows:out});
@@ -729,8 +813,8 @@ $("itmForm").addEventListener("submit",async e=>{
   try{
     const out=[];let up=0;const nPh=rows.reduce((a,d)=>a+(d._photo?1:0)+[...d.querySelectorAll(".iopt")].filter(o=>o._photo).length,0);
     for(const d of rows){let url;if(d._photo){btn.textContent=`Uploading photo ${++up} of ${nPh}…`;url=(await call("photo",{image:d._photo})).url}
-      const options=[];if(d.querySelector(".iHasOpt").checked)for(const o of d.querySelectorAll(".iopt")){const v=o.querySelector(".ioName").value.trim();if(!v)continue;let ou;if(o._photo){btn.textContent=`Uploading photo ${++up} of ${nPh}…`;ou=(await call("photo",{image:o._photo})).url}options.push({variant:v,image_url:ou,qty:o.querySelector(".ioQty").value})}
-      out.push({name:d.querySelector(".iName").value,category:d.querySelector(".iGrp").value,subcategory:subVal(d.querySelector(".iSub")),code:d.querySelector(".iCode").value,cost:d.querySelector(".iCost").value,sale_price:d.querySelector(".iSell").value,image_url:url,options,qty:options.length?0:d.querySelector(".iQty").value})}
+      const options=[];if(d.querySelector(".iHasOpt").checked)for(const o of d.querySelectorAll(".iopt")){const v=o.querySelector(".ioName").value.trim();if(!v)continue;let ou;if(o._photo){btn.textContent=`Uploading photo ${++up} of ${nPh}…`;ou=(await call("photo",{image:o._photo})).url}options.push({variant:v,image_url:ou,qty:o.querySelector(".ioQty").value,embed:o._embed||""})}
+      out.push({name:d.querySelector(".iName").value,category:d.querySelector(".iGrp").value,subcategory:subVal(d.querySelector(".iSub")),code:d.querySelector(".iCode").value,cost:d.querySelector(".iCost").value,sale_price:d.querySelector(".iSell").value,image_url:url,options,qty:options.length?0:d.querySelector(".iQty").value,embed:d._embed||""})}
     btn.textContent="Saving…";
     const r=await call("items_create",{rows:out});
     const failed=new Set((r.failed||[]).map(f=>f.replace(/ \(code .*\)$/,"")));
